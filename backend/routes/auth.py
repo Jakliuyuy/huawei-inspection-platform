@@ -1,4 +1,4 @@
-"""登录、登出、当前用户。"""
+"""登录、登出、当前用户与本人密码修改。"""
 
 from __future__ import annotations
 
@@ -8,6 +8,7 @@ from fastapi.responses import JSONResponse
 from backend.audit import record_audit
 from backend.auth import (
     clear_login_failures,
+    clear_other_user_sessions,
     clear_session,
     clear_session_response,
     create_session,
@@ -19,11 +20,12 @@ from backend.auth import (
     should_rate_limit,
 )
 from backend.config import API_PREFIX, SESSION_COOKIE, config
-from backend.security import client_ip, verify_password
+from backend.db import db_session
+from backend.payloads import read_json
+from backend.security import client_ip, hash_password, verify_password
 from backend.serializers import serialize_user
 
 router = APIRouter(prefix=API_PREFIX)
-from backend.payloads import read_json
 
 
 @router.post("/auth/login")
@@ -67,3 +69,29 @@ async def api_me(request: Request) -> JSONResponse:
     user = require_user(request)
     # 前端据此隐藏登录/登出入口
     return JSONResponse({**serialize_user(user), "auth_mode": "local" if config.local_mode else "session"})
+
+
+@router.put("/auth/password")
+async def api_change_password(request: Request) -> JSONResponse:
+    if config.local_mode:
+        raise HTTPException(status_code=400, detail="本地免登录模式不支持修改密码")
+    user = require_user(request)
+    payload = await read_json(request)
+    old_password = str(payload.get("old_password", ""))
+    new_password = str(payload.get("new_password", "")).strip()
+    if not old_password or not verify_password(old_password, user["password_hash"]):
+        raise HTTPException(status_code=400, detail="当前密码不正确")
+    if len(new_password) < 8:
+        raise HTTPException(status_code=400, detail="新密码长度不能少于 8 位")
+    if new_password == old_password or verify_password(new_password, user["password_hash"]):
+        raise HTTPException(status_code=400, detail="新密码不能与当前密码相同")
+
+    with db_session() as conn:
+        with conn:
+            conn.execute(
+                "UPDATE users SET password_hash = ? WHERE id = ?",
+                (hash_password(new_password), user["id"]),
+            )
+    clear_other_user_sessions(user["id"], request.cookies.get(SESSION_COOKIE))
+    record_audit(user["id"], "password_changed", "用户修改本人登录密码", request)
+    return JSONResponse({"ok": True})

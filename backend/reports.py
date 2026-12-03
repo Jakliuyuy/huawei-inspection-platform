@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from contextlib import closing
 import json
 import sqlite3
 from datetime import datetime, timezone
@@ -63,60 +64,57 @@ def sync_job_report_files(
 
 
 def rebuild_report_file_index(*, db_connect: DbConnect, local_tz: timezone) -> None:
-    conn = db_connect()
-    rows = conn.execute(
-        """
-        SELECT jobs.id, jobs.user_id, jobs.created_at, jobs.report_date, jobs.generated_files, users.username
-        FROM jobs JOIN users ON users.id = jobs.user_id
-        WHERE jobs.generated_files IS NOT NULL AND jobs.generated_files != '[]'
-        ORDER BY jobs.created_at DESC
-        """
-    ).fetchall()
-    with conn:
-        conn.execute("DELETE FROM report_files")
-        for row in rows:
-            created_at = datetime.fromisoformat(row["created_at"])
-            generated_files = json.loads(row["generated_files"]) if row["generated_files"] else []
-            sync_job_report_files(
-                conn,
-                job_id=row["id"],
-                user_id=row["user_id"],
-                username=row["username"],
-                report_date=row["report_date"] or created_at.strftime("%Y-%m-%d"),
-                generated_files=generated_files,
-                created_at=row["created_at"],
-                local_tz=local_tz,
-            )
-    conn.close()
+    with closing(db_connect()) as conn:
+        rows = conn.execute(
+            """
+            SELECT jobs.id, jobs.user_id, jobs.created_at, jobs.report_date, jobs.generated_files, users.username
+            FROM jobs JOIN users ON users.id = jobs.user_id
+            WHERE jobs.generated_files IS NOT NULL AND jobs.generated_files != '[]'
+            ORDER BY jobs.created_at DESC
+            """
+        ).fetchall()
+        with conn:
+            conn.execute("DELETE FROM report_files")
+            for row in rows:
+                created_at = datetime.fromisoformat(row["created_at"])
+                generated_files = json.loads(row["generated_files"]) if row["generated_files"] else []
+                sync_job_report_files(
+                    conn,
+                    job_id=row["id"],
+                    user_id=row["user_id"],
+                    username=row["username"],
+                    report_date=row["report_date"] or created_at.strftime("%Y-%m-%d"),
+                    generated_files=generated_files,
+                    created_at=row["created_at"],
+                    local_tz=local_tz,
+                )
 
 
 def list_report_date_stats(*, db_connect: DbConnect) -> list[dict[str, Any]]:
-    conn = db_connect()
-    rows = conn.execute(
-        """
-        SELECT report_date, COUNT(*) AS count
-        FROM report_files
-        GROUP BY report_date
-        ORDER BY report_date DESC
-        """
-    ).fetchall()
-    conn.close()
+    with closing(db_connect()) as conn:
+        rows = conn.execute(
+            """
+            SELECT report_date, COUNT(*) AS count
+            FROM report_files
+            GROUP BY report_date
+            ORDER BY report_date DESC
+            """
+        ).fetchall()
     return [{"report_date": row["report_date"], "count": row["count"]} for row in rows]
 
 
 def list_report_user_stats(*, db_connect: DbConnect, report_date: str) -> list[dict[str, Any]]:
-    conn = db_connect()
-    rows = conn.execute(
-        """
-        SELECT username, COUNT(*) AS count
-        FROM report_files
-        WHERE report_date = ?
-        GROUP BY username
-        ORDER BY username
-        """,
-        (report_date,),
-    ).fetchall()
-    conn.close()
+    with closing(db_connect()) as conn:
+        rows = conn.execute(
+            """
+            SELECT username, COUNT(*) AS count
+            FROM report_files
+            WHERE report_date = ?
+            GROUP BY username
+            ORDER BY username
+            """,
+            (report_date,),
+        ).fetchall()
     return [{"username": row["username"], "count": row["count"]} for row in rows]
 
 
@@ -126,17 +124,16 @@ def list_report_files_for_user(
     report_date: str,
     username: str,
 ) -> list[dict[str, str]]:
-    conn = db_connect()
-    rows = conn.execute(
-        """
-        SELECT job_id, username, report_date, file_name, file_size, modified_at
-        FROM report_files
-        WHERE report_date = ? AND username = ?
-        ORDER BY modified_at DESC, file_name
-        """,
-        (report_date, username),
-    ).fetchall()
-    conn.close()
+    with closing(db_connect()) as conn:
+        rows = conn.execute(
+            """
+            SELECT job_id, username, report_date, file_name, file_size, modified_at
+            FROM report_files
+            WHERE report_date = ? AND username = ?
+            ORDER BY modified_at DESC, file_name
+            """,
+            (report_date, username),
+        ).fetchall()
     return [
         {
             "job_id": row["job_id"],

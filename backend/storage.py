@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import shutil
 import sqlite3
 import zipfile
@@ -49,3 +50,61 @@ def create_bundle(output_dir: Path, bundle_path: Path) -> None:
         for file in output_dir.rglob("*"):
             if file.is_file() and file != bundle_path:
                 archive.write(file, arcname=file.relative_to(output_dir))
+
+
+def sync_job_bundle(
+    job_id: str,
+    output_dir: Path,
+    current_bundle: str | None,
+    remaining_docx: list[str],
+) -> str | None:
+    """单删归档报告后原子同步任务结果压缩包。
+
+    若 remaining_docx 非空且存在有效 DOCX 文件，则在 <job_id>.zip.tmp 重打包后
+    os.replace 原子覆盖 <job_id>.zip 并返回路径；若为空则删除 <job_id>.zip 返回 None，
+    始终保留 output_dir 下的 audit_matching_result.txt 供历史任务审计回退读取。
+    """
+    target_bundle = output_dir / f"{job_id}.zip"
+    tmp_bundle = output_dir / f"{job_id}.zip.tmp"
+    old_bundle = Path(current_bundle) if current_bundle else None
+
+    docx_files: list[Path] = []
+    seen_paths: set[Path] = set()
+    for entry in remaining_docx:
+        candidate = Path(entry)
+        if not candidate.is_absolute():
+            candidate = output_dir / candidate.name
+        elif not candidate.is_file() and (output_dir / candidate.name).is_file():
+            candidate = output_dir / candidate.name
+        if candidate.is_file() and candidate.suffix.lower() == ".docx" and candidate not in seen_paths:
+            seen_paths.add(candidate)
+            docx_files.append(candidate)
+
+    if not docx_files:
+        tmp_bundle.unlink(missing_ok=True)
+        target_bundle.unlink(missing_ok=True)
+        if old_bundle is not None and old_bundle != target_bundle:
+            old_bundle.unlink(missing_ok=True)
+        return None
+
+    output_dir.mkdir(parents=True, exist_ok=True)
+    audit_txt = output_dir / "audit_matching_result.txt"
+    try:
+        with zipfile.ZipFile(tmp_bundle, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+            for docx_path in docx_files:
+                arcname = (
+                    docx_path.relative_to(output_dir)
+                    if docx_path.is_relative_to(output_dir)
+                    else Path(docx_path.name)
+                )
+                archive.write(docx_path, arcname=arcname)
+            if audit_txt.is_file():
+                archive.write(audit_txt, arcname="audit_matching_result.txt")
+        os.replace(tmp_bundle, target_bundle)
+    except Exception:
+        tmp_bundle.unlink(missing_ok=True)
+        raise
+
+    if old_bundle is not None and old_bundle != target_bundle:
+        old_bundle.unlink(missing_ok=True)
+    return str(target_bundle)

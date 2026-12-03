@@ -15,7 +15,7 @@ from backend.config import (
     config,
     now_local,
 )
-from backend.db import db_connect
+from backend.db import db_session
 from backend.security import hash_token, new_session_token
 
 # 登录失败计数，键是 (ip, username)。进程内状态，多 worker 下各自独立。
@@ -23,56 +23,62 @@ login_attempts: dict[tuple[str, str], list[float]] = {}
 
 
 def get_user_by_username(username: str) -> sqlite3.Row | None:
-    conn = db_connect()
-    row = conn.execute("SELECT * FROM users WHERE username = ?", (username,)).fetchone()
-    conn.close()
-    return row
+    with db_session() as conn:
+        return conn.execute("SELECT * FROM users WHERE username = ?", (username,)).fetchone()
 
 
 def get_user_by_session(token: str | None) -> sqlite3.Row | None:
     if not token:
         return None
-    conn = db_connect()
-    row = conn.execute(
-        """
-        SELECT users.* FROM sessions
-        JOIN users ON users.id = sessions.user_id
-        WHERE sessions.token_hash = ? AND sessions.expires_at > ?
-        """,
-        (hash_token(token), now_local().isoformat()),
-    ).fetchone()
-    conn.close()
-    return row
+    with db_session() as conn:
+        return conn.execute(
+            """
+            SELECT users.* FROM sessions
+            JOIN users ON users.id = sessions.user_id
+            WHERE sessions.token_hash = ? AND sessions.expires_at > ?
+            """,
+            (hash_token(token), now_local().isoformat()),
+        ).fetchone()
 
 
 def create_session(user_id: int) -> str:
     token = new_session_token()
     expires_at = now_local() + timedelta(hours=config.session_hours)
-    conn = db_connect()
-    with conn:
-        conn.execute(
-            "INSERT INTO sessions (user_id, token_hash, expires_at, created_at) VALUES (?, ?, ?, ?)",
-            (user_id, hash_token(token), expires_at.isoformat(), now_local().isoformat()),
-        )
-        conn.execute("UPDATE users SET last_login_at = ? WHERE id = ?", (now_local().isoformat(), user_id))
-    conn.close()
+    with db_session() as conn:
+        with conn:
+            conn.execute(
+                "INSERT INTO sessions (user_id, token_hash, expires_at, created_at) VALUES (?, ?, ?, ?)",
+                (user_id, hash_token(token), expires_at.isoformat(), now_local().isoformat()),
+            )
+            conn.execute("UPDATE users SET last_login_at = ? WHERE id = ?", (now_local().isoformat(), user_id))
     return token
 
 
 def clear_session(token: str | None) -> None:
     if not token:
         return
-    conn = db_connect()
-    with conn:
-        conn.execute("DELETE FROM sessions WHERE token_hash = ?", (hash_token(token),))
-    conn.close()
+    with db_session() as conn:
+        with conn:
+            conn.execute("DELETE FROM sessions WHERE token_hash = ?", (hash_token(token),))
 
 
 def clear_user_sessions(user_id: int) -> None:
-    conn = db_connect()
-    with conn:
-        conn.execute("DELETE FROM sessions WHERE user_id = ?", (user_id,))
-    conn.close()
+    with db_session() as conn:
+        with conn:
+            conn.execute("DELETE FROM sessions WHERE user_id = ?", (user_id,))
+
+
+def clear_other_user_sessions(user_id: int, keep_token: str | None) -> None:
+    """清理该用户在其他设备上的会话，保留当前浏览器会话。"""
+    with db_session() as conn:
+        with conn:
+            if keep_token:
+                conn.execute(
+                    "DELETE FROM sessions WHERE user_id = ? AND token_hash != ?",
+                    (user_id, hash_token(keep_token)),
+                )
+            else:
+                conn.execute("DELETE FROM sessions WHERE user_id = ?", (user_id,))
 
 
 def local_user() -> sqlite3.Row | None:

@@ -7,7 +7,7 @@ from fastapi.responses import JSONResponse
 
 from backend.auth import require_user
 from backend.config import API_PREFIX, config, now_local
-from backend.db import db_connect
+from backend.db import db_session
 from backend.email_service import get_email_recipient_config
 from backend.queries import announcement_text
 from backend.upload_sessions import output_name_template
@@ -43,6 +43,8 @@ async def api_systems(request: Request) -> JSONResponse:
                     "template": info.get("template", ""),
                     "host_count": len(info.get("hosts", {})),
                     "output_name_template": output_name_template(key, info),
+                    "monthly": bool(info.get("monthly", False)),
+                    "unconfigured_hosts": not bool(info.get("hosts")),
                 }
                 for key, info in configs.items()
             ]
@@ -52,9 +54,6 @@ async def api_systems(request: Request) -> JSONResponse:
 
 @router.get("/health")
 async def api_health() -> JSONResponse:
-    conn = db_connect()
-    try:
+    with db_session() as conn:
         conn.execute("SELECT 1").fetchone()
-    finally:
-        conn.close()
     return JSONResponse({"status": "ok", "time": now_local().isoformat()})

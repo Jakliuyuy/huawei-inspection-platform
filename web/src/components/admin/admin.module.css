@@ -1,0 +1,817 @@
+/* 管理全景中心 6 大治理模块专属样式表（Design System 2.0）
+   严守：100% var(--app-*) 令牌、零硬编码 Hex、零 .ant-* 穿透、特异性 <= 0,3,0 */
+
+/* ---------------------------------------------------------------- 顶层控制台壳层与 6 模块分段导航 */
+
+.adminShell {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.headerBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--app-border);
+  background: var(--app-bg-container);
+  font-size: 12px;
+  font-family: var(--app-font-code);
+  color: var(--app-text-2);
+}
+
+.headerBadgeCyan {
+  border-color: var(--app-accent-cyan-border);
+  background: var(--app-accent-cyan-bg);
+  color: var(--app-accent-cyan);
+}
+
+.moduleNav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px;
+  border-radius: var(--app-radius-lg);
+  border: 1px solid var(--app-border);
+  background: var(--app-bg-subtle);
+  overflow-x: auto;
+}
+
+.moduleTab {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border: 1px solid transparent;
+  border-radius: var(--app-radius);
+  background: transparent;
+  color: var(--app-text-2);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--app-transition),
+    border-color var(--app-transition),
+    color var(--app-transition),
+    box-shadow var(--app-transition);
+}
+
+.moduleTab:hover {
+  background: var(--app-bg-hover);
+  color: var(--app-text);
+}
+
+.moduleTab:focus-visible {
+  outline: 2px solid var(--app-primary);
+  outline-offset: -2px;
+}
+
+.moduleTabActive {
+  border-color: var(--app-border-highlight);
+  background: var(--app-bg-elevated);
+  color: var(--app-primary);
+  box-shadow: var(--app-shadow-card);
+  font-weight: 600;
+}
+
+.moduleTabIcon {
+  display: inline-flex;
+  align-items: center;
+  font-size: 15px;
+}
+
+.moduleTabBadge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 19px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--app-neutral-bg);
+  color: var(--app-text-3);
+  font-family: var(--app-font-code);
+  font-variant-numeric: tabular-nums;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.moduleTabActive .moduleTabBadge {
+  background: var(--app-primary-bg);
+  color: var(--app-primary);
+}
+
+.moduleStage {
+  min-width: 0;
+}
+
+/* ---------------------------------------------------------------- 通用卡片、统计矩阵与筛选工具栏 */
+
+.sectionStack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.bentoGrid4 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.panelCard {
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--app-radius-lg);
+  border: 1px solid var(--app-border);
+  background: var(--app-bg-container);
+  box-shadow: var(--app-shadow-card);
+  overflow: hidden;
+}
+
+.panelToolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--app-border-2);
+  background: var(--app-bg-container);
+}
+
+.toolbarLeft {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.toolbarRight {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.searchInput {
+  width: 280px;
+  max-width: 100%;
+}
+
+.searchInputWide {
+  width: 320px;
+  max-width: 100%;
+}
+
+.actionSelect {
+  width: 220px;
+  max-width: 100%;
+}
+
+.panelBody {
+  padding: 0;
+  min-width: 0;
+}
+
+.panelBodyPadded {
+  padding: 16px;
+}
+
+.mutedMeta {
+  font-size: 12px;
+  color: var(--app-text-3);
+}
+
+.monoMeta {
+  font-family: var(--app-font-code);
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  color: var(--app-text-3);
+}
+
+/* ---------------------------------------------------------------- 语义色胶囊与周期徽标 */
+
+.pillRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.periodBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--app-primary-border);
+  background: var(--app-primary-bg);
+  color: var(--app-primary);
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.periodBadgeViolet {
+  border-color: var(--app-violet-border);
+  background: var(--app-violet-bg);
+  color: var(--app-violet);
+}
+
+.periodBadgeCyan {
+  border-color: var(--app-accent-cyan-border);
+  background: var(--app-accent-cyan-bg);
+  color: var(--app-accent-cyan);
+}
+
+.codePill {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: var(--app-radius-sm);
+  border: 1px solid var(--app-border-2);
+  background: var(--app-bg-subtle);
+  color: var(--app-text-2);
+  font-family: var(--app-font-code);
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+
+.cyanDynamicPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--app-accent-cyan-border);
+  background: var(--app-accent-cyan-bg);
+  color: var(--app-accent-cyan);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.countPill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--app-bg-subtle);
+  border: 1px solid var(--app-border-2);
+  color: var(--app-text-2);
+  font-family: var(--app-font-code);
+  font-variant-numeric: tabular-nums;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+/* ---------------------------------------------------------------- 内置系统与白名单全景台 */
+
+.sysNameCell {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.sysNameBody {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.sysTitleRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.sysTitle {
+  font-weight: 600;
+  color: var(--app-text);
+}
+
+.templateCell {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.templateMetaRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.hostCountValue {
+  font-family: var(--app-font-code);
+  font-variant-numeric: tabular-nums;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--app-text);
+}
+
+.expandWrap {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: var(--app-radius);
+  border: 1px solid var(--app-border-2);
+  background: var(--app-bg-subtle);
+}
+
+.expandHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--app-border-2);
+}
+
+.expandMetaGroup {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  font-size: 12.5px;
+  color: var(--app-text-2);
+}
+
+.hostGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+  gap: 8px;
+}
+
+.hostChip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: var(--app-radius-sm);
+  border: 1px solid var(--app-border-2);
+  background: var(--app-bg-container);
+  min-width: 0;
+  transition: border-color var(--app-transition);
+}
+
+.hostChipMatched {
+  border-color: var(--app-primary);
+  background: var(--app-primary-bg);
+}
+
+.hostIndex {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 26px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: var(--app-radius-sm);
+  background: var(--app-bg-subtle);
+  color: var(--app-text-3);
+  font-family: var(--app-font-code);
+  font-size: 11px;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.hostName {
+  font-family: var(--app-font-code);
+  font-size: 12px;
+  color: var(--app-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dynamicNotice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: var(--app-radius-sm);
+  border: 1px solid var(--app-accent-cyan-border);
+  background: var(--app-accent-cyan-bg);
+  color: var(--app-accent-cyan);
+  font-size: 12.5px;
+}
+
+/* ---------------------------------------------------------------- Finder 式三栏报告归档资源管理器 */
+
+.finderBreadcrumbBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 10px 16px;
+  border-radius: var(--app-radius-lg);
+  border: 1px solid var(--app-border);
+  background: var(--app-bg-container);
+  box-shadow: var(--app-shadow-card);
+}
+
+.crumbTrail {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+
+.crumbBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 9px;
+  border: 1px solid transparent;
+  border-radius: var(--app-radius-sm);
+  background: transparent;
+  color: var(--app-text-2);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  transition:
+    background-color var(--app-transition),
+    color var(--app-transition);
+}
+
+.crumbBtn:hover {
+  background: var(--app-bg-hover);
+  color: var(--app-primary);
+}
+
+.crumbBtnCurrent {
+  background: var(--app-primary-bg);
+  border-color: var(--app-primary-border);
+  color: var(--app-primary);
+  font-weight: 600;
+}
+
+.crumbSep {
+  color: var(--app-text-4);
+  font-family: var(--app-font-code);
+}
+
+.finderGrid {
+  display: grid;
+  grid-template-columns: 248px 236px minmax(0, 1fr);
+  gap: 12px;
+  align-items: stretch;
+}
+
+.finderPane {
+  display: flex;
+  flex-direction: column;
+  min-height: 480px;
+  border-radius: var(--app-radius-lg);
+  border: 1px solid var(--app-border);
+  background: var(--app-bg-container);
+  box-shadow: var(--app-shadow-card);
+  overflow: hidden;
+  min-width: 0;
+}
+
+.finderPaneHeader {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--app-border-2);
+  background: var(--app-bg-subtle);
+}
+
+.finderPaneTitleRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.finderPaneTitle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--app-text);
+}
+
+.finderPaneBody {
+  flex: 1;
+  padding: 8px;
+  overflow-y: auto;
+}
+
+.finderTableBody {
+  flex: 1;
+  min-width: 0;
+}
+
+.userRowLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.avatarBadge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--app-primary-bg);
+  border: 1px solid var(--app-primary-border);
+  color: var(--app-primary);
+  font-family: var(--app-font-code);
+  font-size: 11.5px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.avatarBadgeNeutral {
+  background: var(--app-bg-subtle);
+  border-color: var(--app-border);
+  color: var(--app-text-2);
+}
+
+.reportDocCell {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.reportDocInfo {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.reportDocName {
+  font-weight: 500;
+  color: var(--app-text);
+  word-break: break-all;
+}
+
+.taskLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 7px;
+  border-radius: var(--app-radius-sm);
+  border: 1px solid var(--app-border-2);
+  background: var(--app-bg-subtle);
+  color: var(--app-primary);
+  font-family: var(--app-font-code);
+  font-size: 12px;
+  text-decoration: none;
+  transition:
+    border-color var(--app-transition),
+    background-color var(--app-transition);
+}
+
+.taskLink:hover {
+  border-color: var(--app-primary-border);
+  background: var(--app-primary-bg);
+  color: var(--app-primary-hover);
+}
+
+/* ---------------------------------------------------------------- 全局任务治理与双栏用户公告中心 */
+
+.jobCellStack {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.userGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(340px, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+
+.cardHeaderBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--app-border-2);
+}
+
+.cardTitleGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.cardTitle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--app-text);
+}
+
+.cardSubtitle {
+  font-size: 12px;
+  color: var(--app-text-3);
+}
+
+.broadcastPreviewWrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.previewLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--app-text-3);
+}
+
+.broadcastBanner {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: var(--app-radius);
+  border: 1px solid var(--app-primary-border);
+  background: var(--app-primary-bg);
+  color: var(--app-text);
+}
+
+.broadcastIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--app-radius-sm);
+  background: var(--app-bg-container);
+  color: var(--app-primary);
+  font-size: 14px;
+  flex-shrink: 0;
+}
+
+.broadcastContent {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+}
+
+.broadcastEmpty {
+  color: var(--app-text-3);
+  font-style: italic;
+}
+
+.formFooterRow {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+/* ---------------------------------------------------------------- 安全审计检索台与弹窗增强 */
+
+.auditLegend {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: var(--app-text-3);
+}
+
+.legendItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.legendDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+
+.dotAuth {
+  background: var(--app-primary);
+}
+
+.dotTask {
+  background: var(--app-accent-cyan);
+}
+
+.dotDelivery {
+  background: var(--app-success);
+}
+
+.dotConfig {
+  background: var(--app-violet);
+}
+
+.dotDanger {
+  background: var(--app-error);
+}
+
+.actionOptionRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.modalHintBox {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  margin-bottom: 16px;
+  border-radius: var(--app-radius);
+  border: 1px solid var(--app-border-2);
+  background: var(--app-bg-subtle);
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--app-text-2);
+}
+
+.modalFooter {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 18px;
+}
+
+/* ---------------------------------------------------------------- 响应式断点 */
+
+@media (max-width: 1180px) {
+  .bentoGrid4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .finderGrid {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .finderPane:last-child {
+    grid-column: 1 / -1;
+  }
+
+  .userGrid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 720px) {
+  .bentoGrid4 {
+    grid-template-columns: 1fr;
+  }
+
+  .finderGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .finderPane {
+    min-height: 260px;
+  }
+
+  .searchInput,
+  .searchInputWide,
+  .actionSelect {
+    width: 100%;
+  }
+}

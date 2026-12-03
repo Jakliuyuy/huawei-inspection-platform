@@ -1,55 +1,802 @@
+/* 动态巡检与 SecureCRT VBS 脚本工坊专属样式（Design System 2.0）
+   严守：100% var(--app-*) 令牌、零硬编码 Hex、零 .ant-* 穿透、特异性 <= 0,3,0 */
+
+.workshopStack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* ---------------------------------------------------------------- 顶部五步生命周期导引横幅 + 系统配额仪表 */
+
+.lifecycleBanner {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 256px;
+  gap: 14px;
+  padding: 16px 18px;
+  border-radius: var(--app-radius-lg);
+  border: 1px solid var(--app-border);
+  background: var(--app-bg-container);
+  box-shadow: var(--app-shadow-card);
+}
+
+.lifecycleMain {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.lifecycleHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.lifecycleTitle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--app-text);
+}
+
+.lifecycleTag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--app-accent-cyan-border);
+  background: var(--app-accent-cyan-bg);
+  color: var(--app-accent-cyan);
+  font-family: var(--app-font-code);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.lifecycleSteps {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.stepNode {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 11px;
+  border-radius: var(--app-radius);
+  border: 1px solid var(--app-border-2);
+  background: var(--app-bg-subtle);
+  min-width: 0;
+}
+
+.stepTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.stepNum {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1px 6px;
+  border-radius: var(--app-radius-sm);
+  background: var(--app-primary-bg);
+  border: 1px solid var(--app-primary-border);
+  color: var(--app-primary);
+  font-family: var(--app-font-code);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.stepArrow {
+  color: var(--app-text-4);
+  font-size: 11px;
+}
+
+.stepName {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--app-text);
+}
+
+.stepDesc {
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--app-text-3);
+}
+
+.quotaPod {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px;
+  border-radius: var(--app-radius);
+  border: 1px solid var(--app-border-2);
+  background: var(--app-bg-subtle);
+}
+
+.quotaInfo {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.quotaTitle {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--app-text);
+}
+
+.quotaMeta {
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--app-text-3);
+}
+
+/* ---------------------------------------------------------------- 系统表格面板与工具栏 */
+
+.tablePanel {
+  border-radius: var(--app-radius-lg);
+  border: 1px solid var(--app-border);
+  background: var(--app-bg-container);
+  box-shadow: var(--app-shadow-card);
+  overflow: hidden;
+}
+
 .toolbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--app-border-2);
+}
+
+.toolbarLeft {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.toolbarRight {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.searchBox {
+  width: 260px;
+  max-width: 100%;
+}
+
+.sysKeyBadge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: var(--app-radius-sm);
+  border: 1px solid var(--app-border-2);
+  background: var(--app-bg-subtle);
+  color: var(--app-text);
+  font-family: var(--app-font-code);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.sysDisplayCell {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.onlineDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--app-success);
+  flex-shrink: 0;
+}
+
+.validationHintOk {
+  font-size: 12px;
+  color: var(--app-success);
+}
+
+.validationHintWarn {
+  font-size: 12px;
+  color: var(--app-warning);
+}
+
+.validationHintMuted {
+  font-size: 12px;
+  color: var(--app-text-3);
+}
+
+/* ---------------------------------------------------------------- 导入 DOCX 模板弹窗（三张单选卡 + 定制拖拽舱） */
+
+.modeCardGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
   margin-bottom: 16px;
 }
 
-.versionBar {
+.modeCard {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 12px;
+  border-radius: var(--app-radius);
+  border: 1px solid var(--app-border);
+  background: var(--app-bg-subtle);
+  color: var(--app-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color var(--app-transition),
+    background-color var(--app-transition),
+    box-shadow var(--app-transition);
+}
+
+.modeCard:hover {
+  border-color: var(--app-border-highlight);
+  background: var(--app-bg-hover);
+}
+
+.modeCard:focus-visible {
+  outline: 2px solid var(--app-primary);
+  outline-offset: 2px;
+}
+
+.modeCardActive {
+  border-color: var(--app-primary);
+  background: var(--app-primary-bg);
+  box-shadow: var(--app-shadow-card);
+}
+
+.modeIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--app-radius-sm);
+  background: var(--app-bg-container);
+  color: var(--app-primary);
+  font-size: 15px;
+}
+
+.modeTitle {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--app-text);
+}
+
+.modeDesc {
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--app-text-3);
+}
+
+.formGrid2 {
+  display: grid;
+  grid-template-columns: 1fr 1.4fr;
+  gap: 12px;
+}
+
+.hiddenInput {
+  display: none;
+}
+
+.docxDropZone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 22px 16px;
+  border-radius: var(--app-radius-lg);
+  border: 1.5px dashed var(--app-border);
+  background: var(--app-bg-subtle);
+  text-align: center;
+  cursor: pointer;
+  transition:
+    border-color var(--app-transition),
+    background-color var(--app-transition);
+}
+
+.docxDropZone:hover {
+  border-color: var(--app-primary);
+  background: var(--app-bg-hover);
+}
+
+.docxDropZoneActive {
+  border-color: var(--app-primary);
+  background: var(--app-primary-bg);
+}
+
+.docxDropTitle {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--app-text);
+}
+
+.docxDropHint {
+  font-size: 12px;
+  color: var(--app-text-3);
+}
+
+.docxSelectedRow {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 16px;
+  width: 100%;
+  padding: 10px 14px;
+  border-radius: var(--app-radius);
+  border: 1px solid var(--app-primary-border);
+  background: var(--app-bg-container);
+  text-align: left;
+}
+
+.docxSelectedInfo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.docxSelectedMeta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.docxFileName {
+  font-family: var(--app-font-code);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--app-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.docxFileSize {
+  font-family: var(--app-font-code);
+  font-size: 11.5px;
+  color: var(--app-text-3);
+}
+
+/* ---------------------------------------------------------------- 宽屏版本编排抽屉（1120px） */
+
+.drawerStack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.stateMachineCard {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 14px 16px;
+  border-radius: var(--app-radius-lg);
+  border: 1px solid var(--app-border);
+  background: var(--app-bg-subtle);
+}
+
+.versionActionBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.versionSelectGroup {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
 }
 
 .versionSelect {
-  width: 220px;
+  width: 260px;
+  max-width: 100%;
 }
 
-.meta {
+.dirtyBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--app-warning-border);
+  background: var(--app-warning-bg);
+  color: var(--app-warning);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
+.retiredNotice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 8px 12px;
+  border-radius: var(--app-radius-sm);
+  border: 1px solid var(--app-border);
+  background: var(--app-bg-container);
+  font-size: 12.5px;
+  color: var(--app-text-2);
+}
+
+/* ---------------------------------------------------------------- 独立产物下载与 SHA-256 指纹舱 */
+
+.artifactGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.artifactPod {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: var(--app-radius-lg);
+  border: 1px solid var(--app-border);
+  background: var(--app-bg-container);
+}
+
+.artifactLeft {
   display: flex;
   align-items: center;
   gap: 12px;
-  flex-wrap: wrap;
-  margin-bottom: 16px;
+  min-width: 0;
+  flex: 1;
 }
 
-.meta code {
-  max-width: 360px;
+.artifactInfo {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 1;
+}
+
+.artifactName {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--app-text);
+}
+
+.shaRow {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.shaCode {
+  display: inline-block;
+  max-width: 250px;
+  padding: 1px 6px;
+  border-radius: var(--app-radius-sm);
+  background: var(--app-bg-subtle);
+  border: 1px solid var(--app-border-2);
+  color: var(--app-text-2);
+  font-family: var(--app-font-code);
+  font-size: 11.5px;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.validation {
+.shaPending {
+  font-size: 12px;
+  color: var(--app-text-3);
+}
+
+/* ---------------------------------------------------------------- 收件人白名单与设备 CLI 编排台 */
+
+.sectionBox {
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--app-radius-lg);
+  border: 1px solid var(--app-border);
+  background: var(--app-bg-container);
+  overflow: hidden;
+}
+
+.sectionBoxHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 11px 16px;
+  border-bottom: 1px solid var(--app-border-2);
+  background: var(--app-bg-subtle);
+}
+
+.sectionBoxTitle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--app-text);
+}
+
+.sectionBoxBody {
+  padding: 14px 16px;
+}
+
+.syntaxHint {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px;
+  border-radius: var(--app-radius-sm);
+  border: 1px solid var(--app-border);
+  background: var(--app-bg-container);
+  color: var(--app-text-2);
+  font-family: var(--app-font-code);
+  font-size: 11.5px;
+}
+
+.monoInput {
+  font-family: var(--app-font-code);
+  font-size: 12.5px;
+}
+
+.commandEditorWrap {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.commandFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11.5px;
+  color: var(--app-text-3);
+}
+
+/* ---------------------------------------------------------------- 高级回填 JSON 编辑器与实时语法状态 */
+
+.collapseHeaderRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+}
+
+.jsonStatusValid {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--app-success-border);
+  background: var(--app-success-bg);
+  color: var(--app-success);
+  font-family: var(--app-font-code);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.jsonStatusInvalid {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--app-error-border);
+  background: var(--app-error-bg);
+  color: var(--app-error);
+  font-family: var(--app-font-code);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.jsonEditorStack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.jsonToolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: var(--app-text-3);
+}
+
+.jsonErrorBanner {
+  padding: 8px 12px;
+  border-radius: var(--app-radius-sm);
+  border: 1px solid var(--app-error-border);
+  background: var(--app-error-bg);
+  color: var(--app-error);
+  font-family: var(--app-font-code);
+  font-size: 12px;
+}
+
+/* ---------------------------------------------------------------- 真机试运行严格验证舱 */
+
+.validationPod {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: var(--app-radius-lg);
+  border: 1px solid var(--app-border);
+  background: var(--app-bg-container);
+}
+
+.validationDropRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 14px;
+  border-radius: var(--app-radius);
+  border: 1px dashed var(--app-border);
+  background: var(--app-bg-subtle);
+}
+
+.stagedFilesRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.stagedFileChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border-radius: var(--app-radius-sm);
+  border: 1px solid var(--app-border);
+  background: var(--app-bg-subtle);
+  font-family: var(--app-font-code);
+  font-size: 12px;
+  color: var(--app-text-2);
+}
+
+.resultPassBanner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 14px;
+  border-radius: var(--app-radius);
+  border: 1px solid var(--app-success-border);
+  background: var(--app-success-bg);
+  color: var(--app-success);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.resultFailBanner {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: var(--app-radius);
+  border: 1px solid var(--app-error-border);
+  background: var(--app-error-bg);
+}
+
+.resultFailTitle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--app-error);
+}
+
+.issueList {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.issueItem {
   display: flex;
   align-items: flex-start;
-  gap: 12px;
-  margin-top: 16px;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: var(--app-radius-sm);
+  background: var(--app-bg-container);
+  border: 1px solid var(--app-border-2);
+  font-family: var(--app-font-code);
+  font-size: 12px;
+  color: var(--app-text);
 }
 
-.advanced {
-  margin-top: 16px;
+.issueIndex {
+  color: var(--app-error);
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.deviceValGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 8px;
+}
+
+.deviceValCard {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: var(--app-radius-sm);
+  border: 1px solid var(--app-border-2);
+  background: var(--app-bg-subtle);
+  font-size: 12px;
+}
+
+/* ---------------------------------------------------------------- 响应式断点 */
+
+@media (max-width: 1120px) {
+  .lifecycleBanner {
+    grid-template-columns: 1fr;
+  }
+
+  .lifecycleSteps {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .artifactGrid {
+    grid-template-columns: 1fr;
+  }
 }
 
 @media (max-width: 720px) {
-  .toolbar,
-  .versionBar {
-    align-items: stretch;
-    flex-direction: column;
+  .lifecycleSteps {
+    grid-template-columns: 1fr;
   }
 
+  .modeCardGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .formGrid2 {
+    grid-template-columns: 1fr;
+  }
+
+  .searchBox,
   .versionSelect {
     width: 100%;
   }

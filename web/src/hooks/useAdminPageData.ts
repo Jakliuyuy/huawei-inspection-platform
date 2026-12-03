@@ -1,36 +1,94 @@
 import { App as AntApp } from 'antd'
 import { useEffect, useEffectEvent, useState } from 'react'
-import { request } from '../lib/api'
-import type { Announcement, AuditPage, Job, JobPage, JobStats, ReportDate, ReportFile, ReportUser, User } from '../lib/types'
 
-export type AdminTabKey = 'systems' | 'users' | 'jobs' | 'reports' | 'audits'
+import { request } from '../lib/api'
+import { type AdminTabKey } from '../lib/job'
+import type {
+  Announcement,
+  AuditPage,
+  Job,
+  JobPage,
+  JobStats,
+  ReportDate,
+  ReportFile,
+  ReportUser,
+  SystemConfigsResponse,
+  User,
+} from '../lib/types'
+
+export type { AdminTabKey }
+
+export type LoadJobsParams = {
+  page?: number
+  status?: string
+  q?: string
+}
+
+export type LoadAuditsParams = {
+  page?: number
+  action?: string
+  q?: string
+}
 
 export function useAdminPageData(activeTab: AdminTabKey) {
+  const [systemConfigs, setSystemConfigs] = useState<SystemConfigsResponse | null>(null)
   const [users, setUsers] = useState<User[]>([])
   const [jobs, setJobs] = useState<Job[]>([])
   const [jobPage, setJobPage] = useState(1)
   const [jobTotal, setJobTotal] = useState(0)
-  const [jobStats, setJobStats] = useState<JobStats>({ total: 0, active: 0, completed: 0, failed: 0 })
+  const [jobStats, setJobStats] = useState<JobStats>({
+    total: 0,
+    active: 0,
+    completed: 0,
+    failed: 0,
+  })
+  const [jobStatus, setJobStatus] = useState<string>('all')
+  const [jobQuery, setJobQuery] = useState<string>('')
+
   const [auditPage, setAuditPage] = useState<AuditPage | null>(null)
+  const [auditAction, setAuditAction] = useState<string>('')
+  const [auditQuery, setAuditQuery] = useState<string>('')
+
   const [announcement, setAnnouncement] = useState('')
+
   const [reportDates, setReportDates] = useState<ReportDate[]>([])
   const [reportUsers, setReportUsers] = useState<ReportUser[]>([])
   const [reportFiles, setReportFiles] = useState<ReportFile[]>([])
   const [selectedDate, setSelectedDate] = useState<string | null>(null)
   const [selectedUser, setSelectedUser] = useState<string | null>(null)
+  const [reportSubLoading, setReportSubLoading] = useState<{ users: boolean; files: boolean }>({
+    users: false,
+    files: false,
+  })
+
   const [loading, setLoading] = useState<Record<AdminTabKey, boolean>>({
-    users: true,
-    jobs: true,
-    reports: true,
-    audits: true,
     systems: false,
+    configs: true,
+    reports: true,
+    jobs: true,
+    users: true,
+    audits: true,
   })
 
   const markLoading = (tab: AdminTabKey, value: boolean) =>
-    setLoading((prev) => ({ ...prev, [tab]: value }))
+    setLoading((prev) => (prev[tab] === value ? prev : { ...prev, [tab]: value }))
+
   const { message } = AntApp.useApp()
 
+  const loadConfigsSection = async () => {
+    markLoading('configs', true)
+    try {
+      const data = await request<SystemConfigsResponse>('/admin/system-configs')
+      setSystemConfigs(data)
+    } catch (error) {
+      message.error(error instanceof Error ? error.message : '加载内置系统配置失败')
+    } finally {
+      markLoading('configs', false)
+    }
+  }
+
   const loadUsersSection = async () => {
+    markLoading('users', true)
     try {
       const [usersData, announcementData] = await Promise.all([
         request<User[]>('/admin/users'),
@@ -45,9 +103,29 @@ export function useAdminPageData(activeTab: AdminTabKey) {
     }
   }
 
-  const loadJobsSection = async (page = 1) => {
+  const loadJobsSection = async (params?: number | LoadJobsParams) => {
+    const normalized: LoadJobsParams =
+      typeof params === 'number' ? { page: params } : (params ?? {})
+    const nextPage = normalized.page ?? jobPage
+    const nextStatus = normalized.status ?? jobStatus
+    const nextQuery = normalized.q ?? jobQuery
+
+    if (normalized.status !== undefined) setJobStatus(nextStatus)
+    if (normalized.q !== undefined) setJobQuery(nextQuery)
+
+    markLoading('jobs', true)
     try {
-      const data = await request<JobPage>(`/admin/jobs?page=${page}&page_size=20`)
+      const qs = new URLSearchParams({
+        page: String(nextPage),
+        page_size: '20',
+      })
+      if (nextStatus && nextStatus !== 'all') {
+        qs.set('status', nextStatus)
+      }
+      if (nextQuery.trim()) {
+        qs.set('q', nextQuery.trim())
+      }
+      const data = await request<JobPage>(`/admin/jobs?${qs.toString()}`)
       setJobs(data.items)
       setJobPage(data.page)
       setJobTotal(data.total)
@@ -59,42 +137,30 @@ export function useAdminPageData(activeTab: AdminTabKey) {
     }
   }
 
-  const loadReportsSection = async () => {
-    try {
-      setReportDates(await request<ReportDate[]>('/admin/reports/dates'))
-    } catch (error) {
-      message.error(error instanceof Error ? error.message : '加载报告数据失败')
-    } finally {
-      markLoading('reports', false)
-    }
-  }
+  const loadAuditsSection = async (params?: number | LoadAuditsParams) => {
+    const normalized: LoadAuditsParams =
+      typeof params === 'number' ? { page: params } : (params ?? {})
+    const nextPage = normalized.page ?? auditPage?.page ?? 1
+    const nextAction = normalized.action ?? auditAction
+    const nextQuery = normalized.q ?? auditQuery
 
-  const loadReportUsers = async (date: string) => {
-    try {
-      const data = await request<ReportUser[]>(`/admin/reports/users?date=${encodeURIComponent(date)}`)
-      setReportUsers(data)
-      setReportFiles([])
-      setSelectedUser(null)
-    } catch (error) {
-      message.error(error instanceof Error ? error.message : '加载报告用户失败')
-    }
-  }
+    if (normalized.action !== undefined) setAuditAction(nextAction)
+    if (normalized.q !== undefined) setAuditQuery(nextQuery)
 
-  const loadReportFiles = async (date: string, user: string) => {
+    markLoading('audits', true)
     try {
-      setReportFiles(
-        await request<ReportFile[]>(
-          `/admin/reports/files?date=${encodeURIComponent(date)}&user=${encodeURIComponent(user)}`,
-        ),
-      )
-    } catch (error) {
-      message.error(error instanceof Error ? error.message : '加载报告文件失败')
-    }
-  }
-
-  const loadAuditsSection = async (page = 1) => {
-    try {
-      setAuditPage(await request<AuditPage>(`/admin/audits?page=${page}&page_size=20`))
+      const qs = new URLSearchParams({
+        page: String(nextPage),
+        page_size: '20',
+      })
+      if (nextAction) {
+        qs.set('action', nextAction)
+      }
+      if (nextQuery.trim()) {
+        qs.set('q', nextQuery.trim())
+      }
+      const data = await request<AuditPage>(`/admin/audits?${qs.toString()}`)
+      setAuditPage(data)
     } catch (error) {
       message.error(error instanceof Error ? error.message : '加载审计日志失败')
     } finally {
@@ -102,84 +168,151 @@ export function useAdminPageData(activeTab: AdminTabKey) {
     }
   }
 
-  const refreshReports = async () => {
-    await loadReportsSection()
-    if (selectedDate) {
-      await loadReportUsers(selectedDate)
-    }
-    if (selectedDate && selectedUser) {
-      await loadReportFiles(selectedDate, selectedUser)
+  const fetchReportFiles = async (date: string, user: string) => {
+    setReportSubLoading((prev) => ({ ...prev, files: true }))
+    try {
+      const files = await request<ReportFile[]>(
+        `/admin/reports/files?date=${encodeURIComponent(date)}&user=${encodeURIComponent(user)}`,
+      )
+      setReportFiles(files)
+    } catch (error) {
+      message.error(error instanceof Error ? error.message : '加载报告文件失败')
+    } finally {
+      setReportSubLoading((prev) => ({ ...prev, files: false }))
     }
   }
 
-  const loadActiveTab = useEffectEvent(() => {
-    if (activeTab === 'systems') {
-      markLoading('systems', false)
+  const fetchReportUsers = async (
+    date: string,
+    preferredUser?: string | null,
+    autoSelectFirst = true,
+  ) => {
+    setReportSubLoading((prev) => ({ ...prev, users: true }))
+    try {
+      const usersForDate = await request<ReportUser[]>(
+        `/admin/reports/users?date=${encodeURIComponent(date)}`,
+      )
+      setReportUsers(usersForDate)
+      const matchedPreferred =
+        preferredUser && usersForDate.some((u) => u.username === preferredUser)
+          ? preferredUser
+          : null
+      const targetUser =
+        matchedPreferred ?? (autoSelectFirst && usersForDate.length > 0 ? usersForDate[0].username : null)
+
+      setSelectedUser(targetUser)
+      if (targetUser) {
+        await fetchReportFiles(date, targetUser)
+      } else {
+        setReportFiles([])
+      }
+    } catch (error) {
+      message.error(error instanceof Error ? error.message : '加载报告用户失败')
+    } finally {
+      setReportSubLoading((prev) => ({ ...prev, users: false }))
+    }
+  }
+
+  const loadReportsSection = async () => {
+    markLoading('reports', true)
+    try {
+      const dates = await request<ReportDate[]>('/admin/reports/dates')
+      setReportDates(dates)
+      if (dates.length === 0) {
+        setSelectedDate(null)
+        setSelectedUser(null)
+        setReportUsers([])
+        setReportFiles([])
+        return
+      }
+      const nextDate =
+        selectedDate && dates.some((item) => item.report_date === selectedDate)
+          ? selectedDate
+          : dates[0].report_date
+      setSelectedDate(nextDate)
+      await fetchReportUsers(nextDate, selectedUser, true)
+    } catch (error) {
+      message.error(error instanceof Error ? error.message : '加载报告数据失败')
+    } finally {
+      markLoading('reports', false)
+    }
+  }
+
+  const selectReportDate = (date: string | null) => {
+    setSelectedDate(date)
+    setSelectedUser(null)
+    setReportFiles([])
+    if (!date) {
+      setReportUsers([])
       return
     }
-    if (activeTab === 'users') {
+    void fetchReportUsers(date, null, true)
+  }
+
+  const selectReportUser = (user: string | null) => {
+    setSelectedUser(user)
+    if (!selectedDate || !user) {
+      setReportFiles([])
+      return
+    }
+    void fetchReportFiles(selectedDate, user)
+  }
+
+  const refreshReports = async () => {
+    await loadReportsSection()
+  }
+
+  const triggerTabFetch = useEffectEvent((tab: AdminTabKey) => {
+    if (tab === 'systems') {
+      return
+    }
+    if (tab === 'configs') {
+      void loadConfigsSection()
+      return
+    }
+    if (tab === 'users') {
       void loadUsersSection()
       return
     }
-    if (activeTab === 'jobs') {
+    if (tab === 'jobs') {
       void loadJobsSection()
       return
     }
-    if (activeTab === 'reports') {
+    if (tab === 'reports') {
       void loadReportsSection()
       return
     }
     void loadAuditsSection()
   })
 
-  const loadUsersForDate = useEffectEvent((date: string) => {
-    void loadReportUsers(date)
-  })
-
-  const loadFilesForSelection = useEffectEvent((date: string, user: string) => {
-    void loadReportFiles(date, user)
-  })
-
   useEffect(() => {
-    markLoading(activeTab, true)
-    loadActiveTab()
+    triggerTabFetch(activeTab)
   }, [activeTab])
 
-  useEffect(() => {
-    if (!selectedDate) {
-      setReportUsers([])
-      setReportFiles([])
-      setSelectedUser(null)
-      return
-    }
-    loadUsersForDate(selectedDate)
-  }, [selectedDate])
-
-  useEffect(() => {
-    if (!selectedDate || !selectedUser) {
-      setReportFiles([])
-      return
-    }
-    loadFilesForSelection(selectedDate, selectedUser)
-  }, [selectedDate, selectedUser])
-
   return {
+    systemConfigs,
     users,
     jobs,
     jobPage,
     jobTotal,
     jobStats,
+    jobStatus,
+    jobQuery,
     auditPage,
+    auditAction,
+    auditQuery,
     announcement,
     reportDates,
     reportUsers,
     reportFiles,
     selectedDate,
     selectedUser,
+    reportSubLoading,
     loading,
     setAnnouncement,
-    setSelectedDate,
-    setSelectedUser,
+    selectReportDate,
+    selectReportUser,
+    loadConfigsSection,
     loadUsersSection,
     loadJobsSection,
     loadAuditsSection,

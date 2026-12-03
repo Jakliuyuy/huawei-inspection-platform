@@ -9,7 +9,7 @@ from concurrent.futures.process import BrokenProcessPool
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import Callable, Sequence
+from typing import Any, Callable, Iterable, Sequence
 
 from docx import Document
 
@@ -677,3 +677,301 @@ def generate_reports(
         generated_files=generated_files,
         audit_lines=all_audit,
     )
+
+
+RE_AUDIT_HEADER = re.compile(r"^===\s*(.+?)\s*===$")
+RE_AUDIT_MATCHED = re.compile(r"^√\s*\[(\d+)\]\s*命中\s+(.+?)\s+via\s+(.+)$")
+RE_AUDIT_FAILED = re.compile(r"^×\s*\[(\d+)\]\s*匹配失败\s*\(IP:(.*?),\s*Host:(.*?)\)\s*$")
+RE_AUDIT_LOG_ERR = re.compile(r"^×\s*(日志(?:解析|读取)失败)\s+(\S+?)\s*:\s*(.+)$")
+RE_AUDIT_SYS_ERR = re.compile(r"^×\s*([^:\[\s]+)\s*:\s*(.+)$")
+RE_VIA_PAREN = re.compile(r"^(.*?)\((.*)\)$")
+RE_TRAIL_STAMP_OR_IP = re.compile(
+    r"(?:[_-](?:\d{4}[-]?\d{2}[-]?\d{2}|\d{6,14}|\d+\.\d+\.\d+\.\d+))+$"
+)
+
+
+def build_audit_lookup_configs(
+    base_configs: dict[str, Any] | None = None,
+    locked_versions: Sequence[dict[str, Any]] | None = None,
+) -> dict[str, dict[str, Any]]:
+    """合并固定 report.json 配置与动态 locked_versions 快照，供审计反查设备名与中文系统名。"""
+    merged: dict[str, dict[str, Any]] = {}
+    if base_configs:
+        for sys_key, info in base_configs.items():
+            if isinstance(info, dict):
+                merged[str(sys_key)] = {
+                    **info,
+                    "hosts": dict(info.get("hosts") or {}),
+                }
+
+    for item in locked_versions or []:
+        if not isinstance(item, dict):
+            continue
+        snapshot = item.get("config") if isinstance(item.get("config"), dict) else item
+        sys_key = str(item.get("system_key") or snapshot.get("system_key") or "").strip()
+        if not sys_key:
+            continue
+        existing = merged.get(sys_key, {})
+        display_name = str(
+            item.get("display_name")
+            or snapshot.get("display_name")
+            or existing.get("display_name")
+            or sys_key
+        )
+        devices = snapshot.get("devices") if isinstance(snapshot.get("devices"), list) else []
+        hosts: dict[str, str] = {}
+        device_ips: dict[str, str] = {}
+
+        for device in devices:
+            if not isinstance(device, dict):
+                continue
+            name = str(device.get("name", "")).strip()
+            ip = str(device.get("ip", "")).strip()
+            order = device.get("order")
+            if isinstance(order, int):
+                if name:
+                    hosts[str(order)] = name
+                if ip:
+                    device_ips[str(order)] = ip
+
+        for device in devices:
+            if not isinstance(device, dict):
+                continue
+            name = str(device.get("name", "")).strip()
+            ip = str(device.get("ip", "")).strip()
+            table_idx = device.get("table_index")
+            if isinstance(table_idx, int):
+                slot_key = str(table_idx + 1)
+                if name:
+                    hosts[slot_key] = name
+                if ip:
+                    device_ips[slot_key] = ip
+
+        merged[sys_key] = {
+            **existing,
+            "display_name": display_name,
+            "hosts": hosts or dict(existing.get("hosts") or {}),
+            "device_ips": device_ips,
+            "devices": devices,
+            "monthly": bool(snapshot.get("monthly", existing.get("monthly", False))),
+            "is_english_name": bool(
+                snapshot.get("is_english_name", existing.get("is_english_name", False))
+            ),
+        }
+
+    return merged
+
+
+def _extract_filename_ip(filename: str) -> str:
+    ips = RE_IP.findall(filename)
+    return next(
+        (ip for ip in ips if not ip.startswith(("127.", "0.", "1.23.", "1.3."))),
+        "",
+    )
+
+
+def _infer_host_from_log_filename(filename: str, sys_key: str) -> str:
+    stem = Path(filename).stem
+    for prefix in (f"{sys_key}_", f"{sys_key.replace('NM', 'NetMgmt')}_", "Config_", "CONFIG_"):
+        if prefix and stem.upper().startswith(prefix.upper()):
+            stem = stem[len(prefix) :]
+            break
+    cleaned = RE_TRAIL_STAMP_OR_IP.sub("", stem).strip("_- ")
+    return cleaned
+
+
+def parse_audit_lines(
+    lines: Iterable[str],
+    configs: dict[str, Any] | None = None,
+) -> list[dict[str, Any]]:
+    """将 audit_matching_result.txt 行序列解析为结构化 SystemAuditGroup 列表。"""
+    lookup = configs or {}
+    display_to_key: dict[str, str] = {}
+    for sys_key, info in lookup.items():
+        display_to_key[str(sys_key)] = str(sys_key)
+        if isinstance(info, dict):
+            display_name = str(info.get("display_name", "")).strip()
+            if display_name:
+                display_to_key.setdefault(display_name, str(sys_key))
+
+    groups: list[dict[str, Any]] = []
+    group_by_key: dict[str, dict[str, Any]] = {}
+    current_group: dict[str, Any] | None = None
+
+    def _ensure_group(sys_key: str, display_name: str) -> dict[str, Any]:
+        existing = group_by_key.get(sys_key)
+        if existing is not None:
+            return existing
+        group: dict[str, Any] = {
+            "system_key": sys_key,
+            "display_name": display_name,
+            "matched_count": 0,
+            "failed_count": 0,
+            "items": [],
+        }
+        group_by_key[sys_key] = group
+        groups.append(group)
+        return group
+
+    line_iter = lines.splitlines() if isinstance(lines, str) else lines
+    for raw_line in line_iter:
+        stripped = str(raw_line).strip()
+        if not stripped:
+            continue
+
+        header_match = RE_AUDIT_HEADER.match(stripped)
+        if header_match:
+            title = header_match.group(1).strip()
+            sys_key = display_to_key.get(title, title)
+            info = lookup.get(sys_key) if isinstance(lookup.get(sys_key), dict) else {}
+            display_name = str(info.get("display_name") or title)
+            current_group = _ensure_group(sys_key, display_name)
+            continue
+
+        matched_match = RE_AUDIT_MATCHED.match(stripped)
+        if matched_match:
+            if current_group is None:
+                current_group = _ensure_group("unknown", "未归属系统")
+            sys_key = current_group["system_key"]
+            sys_info = lookup.get(sys_key) if isinstance(lookup.get(sys_key), dict) else {}
+            hosts_map = sys_info.get("hosts") or {}
+            ips_map = sys_info.get("device_ips") or {}
+
+            index = int(matched_match.group(1))
+            log_file = matched_match.group(2).strip()
+            via = matched_match.group(3).strip()
+
+            configured_host = str(hosts_map.get(str(index), "")).strip()
+            configured_ip = str(ips_map.get(str(index), "")).strip()
+
+            via_ip = ""
+            via_host = ""
+            via_paren = RE_VIA_PAREN.match(via)
+            if via_paren:
+                via_kind = via_paren.group(1).strip()
+                via_arg = via_paren.group(2).strip()
+                if "IP" in via_kind.upper():
+                    via_ip = via_arg
+                elif "设备名" in via_kind:
+                    via_host = via_arg
+
+            ip = via_ip or _extract_filename_ip(log_file) or configured_ip
+            host = (
+                configured_host
+                or via_host
+                or _infer_host_from_log_filename(log_file, sys_key)
+            )
+            template_host = via_host if (via_host and via_host != host) else ""
+
+            current_group["items"].append(
+                {
+                    "index": index,
+                    "ok": True,
+                    "status": "matched",
+                    "ip": ip,
+                    "host": host,
+                    "template_host": template_host,
+                    "log_file": log_file,
+                    "via": via,
+                    "raw": stripped,
+                }
+            )
+            current_group["matched_count"] += 1
+            continue
+
+        failed_match = RE_AUDIT_FAILED.match(stripped)
+        if failed_match:
+            if current_group is None:
+                current_group = _ensure_group("unknown", "未归属系统")
+            sys_key = current_group["system_key"]
+            sys_info = lookup.get(sys_key) if isinstance(lookup.get(sys_key), dict) else {}
+            hosts_map = sys_info.get("hosts") or {}
+            ips_map = sys_info.get("device_ips") or {}
+
+            index = int(failed_match.group(1))
+            raw_ip = failed_match.group(2).strip()
+            raw_host = failed_match.group(3).strip()
+            configured_host = str(hosts_map.get(str(index), "")).strip()
+            configured_ip = str(ips_map.get(str(index), "")).strip()
+
+            current_group["items"].append(
+                {
+                    "index": index,
+                    "ok": False,
+                    "status": "failed",
+                    "ip": raw_ip or configured_ip,
+                    "host": configured_host or raw_host,
+                    "template_host": raw_host,
+                    "log_file": "",
+                    "via": "",
+                    "raw": stripped,
+                }
+            )
+            current_group["failed_count"] += 1
+            continue
+
+        log_err_match = RE_AUDIT_LOG_ERR.match(stripped)
+        if log_err_match:
+            if current_group is None:
+                current_group = _ensure_group("unknown", "未归属系统")
+            err_kind = log_err_match.group(1).strip()
+            log_file = log_err_match.group(2).strip()
+            err_detail = log_err_match.group(3).strip()
+            current_group["items"].append(
+                {
+                    "index": 0,
+                    "ok": False,
+                    "status": "error",
+                    "ip": _extract_filename_ip(log_file),
+                    "host": _infer_host_from_log_filename(log_file, current_group["system_key"]),
+                    "template_host": "",
+                    "log_file": log_file,
+                    "via": f"{err_kind}: {err_detail}",
+                    "raw": stripped,
+                }
+            )
+            current_group["failed_count"] += 1
+            continue
+
+        sys_err_match = RE_AUDIT_SYS_ERR.match(stripped)
+        if sys_err_match:
+            raw_key = sys_err_match.group(1).strip()
+            err_detail = sys_err_match.group(2).strip()
+            resolved_key = display_to_key.get(raw_key, raw_key)
+            sys_info = lookup.get(resolved_key) if isinstance(lookup.get(resolved_key), dict) else {}
+            display_name = str(sys_info.get("display_name") or resolved_key)
+            target_group = _ensure_group(resolved_key, display_name)
+            target_group["items"].append(
+                {
+                    "index": 0,
+                    "ok": False,
+                    "status": "error",
+                    "ip": "",
+                    "host": "",
+                    "template_host": "",
+                    "log_file": "",
+                    "via": err_detail,
+                    "raw": stripped,
+                }
+            )
+            target_group["failed_count"] += 1
+            continue
+
+        if stripped.startswith("×") and "进程池不可用" not in stripped:
+            target_group = current_group or _ensure_group("system", "系统执行")
+            target_group["items"].append(
+                {
+                    "index": 0,
+                    "ok": False,
+                    "status": "error",
+                    "ip": "",
+                    "host": "",
+                    "template_host": "",
+                    "log_file": "",
+                    "via": stripped.lstrip("×").strip(),
+                    "raw": stripped,
+                }
+            )
+            target_group["failed_count"] += 1
+
+    return [group for group in groups if group["items"]]

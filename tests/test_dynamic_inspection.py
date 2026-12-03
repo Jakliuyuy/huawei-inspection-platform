@@ -256,3 +256,119 @@ def test_locked_version_cannot_succeed_without_a_docx():
 
     with pytest.raises(RuntimeError, match="未生成报告.*找不到模板"):
         require_locked_report(result, {"display_name": "TOC系统网络设备"})
+
+
+def test_bootstrap_monthly_system_maps_table_index_without_conflict(tmp_path: Path, monkeypatch):
+    from backend import config as config_mod
+    from backend import db as db_mod
+    from backend import inspection_systems as sys_mod
+
+    repo_root = Path(__file__).resolve().parent.parent
+    data_root = tmp_path / "data"
+    monkeypatch.setattr(config_mod.config, "data_root", data_root)
+    monkeypatch.setattr(config_mod.config, "runtime_dir", data_root / "runtime")
+    monkeypatch.setattr(config_mod.config, "upload_dir", data_root / "uploads")
+    monkeypatch.setattr(config_mod.config, "report_dir", data_root / "reports")
+    monkeypatch.setattr(config_mod.config, "database_path", data_root / "runtime" / "app.db")
+    monkeypatch.setattr(config_mod.config, "system_artifact_dir", data_root / "inspection-systems")
+    monkeypatch.setattr(config_mod.config, "log_batch_dir", data_root / "log-batches")
+    monkeypatch.setattr(config_mod.config, "template_dir", repo_root / "assets" / "templates")
+    monkeypatch.setattr(config_mod.config, "config_path", repo_root / "config" / "report.json")
+
+    db_mod.initialize_database()
+    sys_mod.bootstrap_from_legacy()
+
+    systems = {item["system_key"]: item for item in sys_mod.list_systems()}
+    assert "5GTob月巡检" in systems
+    versions = sys_mod.list_versions(systems["5GTob月巡检"]["id"])
+    snap = versions[0]["config"]
+    assert snap.get("monthly") is True
+    assert [d["name"] for d in snap["devices"]] == [
+        "JZ-5GToB-EOR-01",
+        "JZ-5GToB-EOR-02",
+        "LW-5GToB-EOR-03",
+        "LW-5GToB-EOR-04",
+    ]
+
+
+def test_locked_job_persists_audit_summary_on_success_and_failure(tmp_path: Path, monkeypatch):
+    from backend import config as config_mod
+    from backend import db as db_mod
+    from backend.jobs import process_job
+
+    repo_root = Path(__file__).resolve().parent.parent
+    data_root = tmp_path / "data"
+    monkeypatch.setattr(config_mod.config, "data_root", data_root)
+    monkeypatch.setattr(config_mod.config, "runtime_dir", data_root / "runtime")
+    monkeypatch.setattr(config_mod.config, "upload_dir", data_root / "uploads")
+    monkeypatch.setattr(config_mod.config, "report_dir", data_root / "reports")
+    monkeypatch.setattr(config_mod.config, "database_path", data_root / "runtime" / "app.db")
+    monkeypatch.setattr(config_mod.config, "system_artifact_dir", data_root / "inspection-systems")
+    monkeypatch.setattr(config_mod.config, "log_batch_dir", data_root / "log-batches")
+    monkeypatch.setattr(config_mod.config, "template_dir", repo_root / "assets" / "templates")
+    monkeypatch.setattr(config_mod.config, "config_path", repo_root / "config" / "report.json")
+
+    db_mod.initialize_database()
+
+    template_path = tmp_path / "ims_template.docx"
+    doc = Document()
+    table = doc.add_table(rows=6, cols=3)
+    table.cell(0, 0).text = "设备名称: IMS-RAW"
+    table.cell(1, 0).text = "IP: 10.0.0.1"
+    table.cell(4, 1).text = "display version"
+    table.cell(5, 1).text = "display device"
+    doc.save(template_path)
+
+    locked = [
+        {
+            "batch_id": "lb-1",
+            "version_id": 1,
+            "version": 1,
+            "system_key": "IMS",
+            "display_name": "IMS网络设备",
+            "template_path": str(template_path),
+            "config": _snapshot("IMS-Core-01"),
+            "recipients": [],
+        }
+    ]
+
+    # 1) 成功生成的锁定版本任务 -> audit_summary 含反查设备名 IMS-Core-01
+    prepared_ok = data_root / "uploads" / "job-ok" / "prepared"
+    (prepared_ok / "IMS").mkdir(parents=True)
+    (prepared_ok / "IMS" / "IMS_10.0.0.1.log").write_text(
+        "<IMS-Core-01>display version\nVRP 8\n<IMS-Core-01>display device\nNormal\n",
+        encoding="utf-8",
+    )
+    with db_mod.db_session() as conn:
+        user_id = conn.execute("SELECT id FROM users LIMIT 1").fetchone()["id"]
+        with conn:
+            conn.execute(
+                """INSERT INTO jobs (id, user_id, status, progress, input_path, created_at, report_date, selected_systems, locked_versions)
+                   VALUES ('job-ok', ?, 'queued', 0, ?, '2026-08-01T00:00:00+08:00', '2026-08-01', '["IMS"]', ?)""",
+                (user_id, str(prepared_ok), json.dumps(locked, ensure_ascii=False)),
+            )
+    process_job("job-ok", user_id)
+    with db_mod.db_session() as conn:
+        row_ok = conn.execute("SELECT status, audit_summary FROM jobs WHERE id='job-ok'").fetchone()
+    assert row_ok["status"] == "completed"
+    parsed_ok = json.loads(row_ok["audit_summary"])
+    assert len(parsed_ok) == 1
+    assert parsed_ok[0]["system_key"] == "IMS"
+    assert parsed_ok[0]["matched_count"] == 1
+    assert parsed_ok[0]["items"][0]["host"] == "IMS-Core-01"
+
+    # 2) 缺日志目录导致 require_locked_report 抛错转 failed -> 已有 audit_lines 仍落盘/处理不崩
+    prepared_fail = data_root / "uploads" / "job-fail" / "prepared"
+    prepared_fail.mkdir(parents=True)
+    with db_mod.db_session() as conn:
+        with conn:
+            conn.execute(
+                """INSERT INTO jobs (id, user_id, status, progress, input_path, created_at, report_date, selected_systems, locked_versions)
+                   VALUES ('job-fail', ?, 'queued', 0, ?, '2026-08-01T00:00:00+08:00', '2026-08-01', '["IMS"]', ?)""",
+                (user_id, str(prepared_fail), json.dumps(locked, ensure_ascii=False)),
+            )
+    process_job("job-fail", user_id)
+    with db_mod.db_session() as conn:
+        row_fail = conn.execute("SELECT status, audit_summary FROM jobs WHERE id='job-fail'").fetchone()
+    assert row_fail["status"] == "failed"
+    assert row_fail["audit_summary"] is not None

@@ -15,11 +15,15 @@ import pytest
 
 from conftest import (
     GOLDEN_DIR,
+    REAL_LOG_ROOT,
+    REPO_ROOT,
     fingerprints_of,
     requires_golden,
     requires_real_logs,
     run_generation,
 )
+from core.log_layout import resolve_system_log_dir
+from core.report_service import load_config
 
 pytestmark = [requires_real_logs, requires_golden]
 
@@ -34,6 +38,24 @@ def generated(tmp_path_factory) -> Path:
 
 def _golden_fingerprints() -> dict[str, str]:
     return json.loads((GOLDEN_DIR / "fingerprints.json").read_text(encoding="utf-8"))
+
+
+def _strip_empty_monthly_header(lines: list[str]) -> list[str]:
+    """当旧语料不含 5GTob月巡检 目录且黄金基线未收录该空标题时，剔除该空标题对。"""
+    cleaned: list[str] = []
+    idx = 0
+    while idx < len(lines):
+        if (
+            idx + 1 < len(lines)
+            and lines[idx] == ""
+            and lines[idx + 1] == "=== 西藏移动5GToB（华为） ==="
+            and (idx + 2 == len(lines) or lines[idx + 2] == "")
+        ):
+            idx += 2
+            continue
+        cleaned.append(lines[idx])
+        idx += 1
+    return cleaned
 
 
 def test_report_set_unchanged(generated: Path):
@@ -61,14 +83,22 @@ def test_audit_log_unchanged(generated: Path):
     actual = (generated / "audit_matching_result.txt").read_text(encoding="utf-8").splitlines()
     golden = (GOLDEN_DIR / "audit.txt").read_text(encoding="utf-8").splitlines()
 
+    has_monthly_logs = resolve_system_log_dir(REAL_LOG_ROOT, "5GTob月巡检") is not None
+    if not has_monthly_logs and "=== 西藏移动5GToB（华为） ===" not in golden:
+        actual = _strip_empty_monthly_header(actual)
+
     if actual != golden:
         diff = list(difflib.unified_diff(golden, actual, "golden", "actual", lineterm="", n=1))
         pytest.fail("匹配审计已变化：\n" + "\n".join(diff[:60]))
 
 
 def test_all_systems_generated(generated: Path):
-    """10 个系统全部产出报告——防止某个系统静默失败。"""
-    assert len(fingerprints_of(generated)) == 10
+    """语料内具备日志目录的全部系统均产出报告（有月检目录时为 10 个，无月检目录时为 9 个）。"""
+    configs = load_config(REPO_ROOT / "config" / "report.json")
+    has_monthly_logs = resolve_system_log_dir(REAL_LOG_ROOT, "5GTob月巡检") is not None
+    expected_count = len(configs) if has_monthly_logs else len(configs) - 1
+    assert expected_count in {9, 10}
+    assert len(fingerprints_of(generated)) == expected_count
 
 
 @pytest.mark.parametrize("subset", [{"TOC"}, {"GPRS", "SMS"}])

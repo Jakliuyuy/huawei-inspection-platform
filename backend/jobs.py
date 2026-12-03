@@ -9,12 +9,18 @@ from typing import Any
 
 from backend.audit import record_audit
 from backend.config import LOCAL_TZ, config, now_local
-from backend.db import cleanup_expired_data, db_connect
+from backend.db import cleanup_expired_data, db_session
 from backend.reports import sync_job_report_files
 from backend.storage import create_bundle
-from backend.uploads import detect_log_root
 from core.inspection_docx import validate_snapshot_against_template
-from core.report_service import ReportPaths, generate_reports
+from core.log_layout import detect_log_root
+from core.report_service import (
+    ReportPaths,
+    build_audit_lookup_configs,
+    generate_reports,
+    load_config,
+    parse_audit_lines,
+)
 
 job_executor = ThreadPoolExecutor(max_workers=config.max_job_workers)
 
@@ -56,25 +62,37 @@ def update_job(job_id: str, **fields: Any) -> None:
         return
     columns = ", ".join(f"{key} = ?" for key in fields)
     values = list(fields.values()) + [job_id]
-    conn = db_connect()
-    with conn:
-        conn.execute(f"UPDATE jobs SET {columns} WHERE id = ?", values)
-    conn.close()
+    with db_session() as conn:
+        with conn:
+            conn.execute(f"UPDATE jobs SET {columns} WHERE id = ?", values)
+
+
+def _serialize_audit_summary(
+    audit_lines: list[str],
+    configs: dict[str, Any],
+    locked_versions: list[dict[str, Any]],
+) -> str:
+    lookup = build_audit_lookup_configs(configs, locked_versions)
+    return json.dumps(parse_audit_lines(audit_lines, lookup), ensure_ascii=False)
 
 
 def process_job(job_id: str, user_id: int) -> None:
+    configs: dict[str, Any] = {}
+    locked_versions: list[dict[str, Any]] = []
+    audit_lines: list[str] = []
+    output_dir: Path | None = None
+
     try:
         cleanup_expired_data()
-        conn = db_connect()
-        job = conn.execute(
-            """
-            SELECT jobs.*, users.username
-            FROM jobs JOIN users ON users.id = jobs.user_id
-            WHERE jobs.id = ?
-            """,
-            (job_id,),
-        ).fetchone()
-        conn.close()
+        with db_session() as conn:
+            job = conn.execute(
+                """
+                SELECT jobs.*, users.username
+                FROM jobs JOIN users ON users.id = jobs.user_id
+                WHERE jobs.id = ?
+                """,
+                (job_id,),
+            ).fetchone()
         if not job:
             return
 
@@ -89,10 +107,21 @@ def process_job(job_id: str, user_id: int) -> None:
             started_at=now_local().isoformat(),
         )
 
+        configs = load_config(config.config_path)
         locked_versions = json.loads(job["locked_versions"]) if job["locked_versions"] else []
-        log_root = input_path if locked_versions else detect_log_root(input_path)
+        log_root = (
+            input_path
+            if locked_versions
+            else (detect_log_root(input_path, list(configs)) or input_path)
+        )
 
-        def report_progress(completed_count: int, total_count: int, sys_key: str, sys_info: dict[str, Any]) -> None:
+        def report_progress(
+            completed_count: int,
+            total_count: int,
+            sys_key: str,
+            sys_info: dict[str, Any],
+        ) -> None:
+            del sys_key
             base = 10
             span = 80
             progress = base + round((completed_count / max(total_count, 1)) * span)
@@ -109,11 +138,12 @@ def process_job(job_id: str, user_id: int) -> None:
         update_job(job_id, progress=10, status_detail="已识别日志目录，开始生成报告")
         if locked_versions:
             generated_files: list[str] = []
-            audit_lines: list[str] = []
             for completed, locked in enumerate(locked_versions, 1):
                 version_config = build_locked_system_config(locked)
                 config_path = input_path / f"version-{locked['version_id']}.json"
-                config_path.write_text(json.dumps(version_config, ensure_ascii=False), encoding="utf-8")
+                config_path.write_text(
+                    json.dumps(version_config, ensure_ascii=False), encoding="utf-8"
+                )
                 result = generate_reports(
                     paths=ReportPaths(
                         root=config.app_root,
@@ -134,7 +164,12 @@ def process_job(job_id: str, user_id: int) -> None:
                     "\n".join(audit_lines), encoding="utf-8"
                 )
                 require_locked_report(result, locked)
-                report_progress(completed, len(locked_versions), locked["system_key"], version_config[locked["system_key"]])
+                report_progress(
+                    completed,
+                    len(locked_versions),
+                    locked["system_key"],
+                    version_config[locked["system_key"]],
+                )
             summary_log_root = str(log_root)
         else:
             summary = generate_reports(
@@ -153,9 +188,13 @@ def process_job(job_id: str, user_id: int) -> None:
                 progress_callback=report_progress,
             )
             generated_files = summary.generated_files
+            audit_lines = summary.audit_lines
             summary_log_root = summary.log_root
+
         if not generated_files:
             raise RuntimeError("未生成任何 DOCX，请检查模板文件和日志匹配审计")
+
+        audit_summary_json = _serialize_audit_summary(audit_lines, configs, locked_versions)
         update_job(job_id, progress=95, status_detail="正在打包结果文件")
         bundle_path = output_dir / f"{job_id}.zip"
         create_bundle(output_dir, bundle_path)
@@ -169,10 +208,10 @@ def process_job(job_id: str, user_id: int) -> None:
             log_root=summary_log_root,
             finished_at=now_local().isoformat(),
             generated_files=json.dumps(generated_files, ensure_ascii=False),
+            audit_summary=audit_summary_json,
             error_message=None,
         )
-        conn = db_connect()
-        try:
+        with db_session() as conn:
             with conn:
                 sync_job_report_files(
                     conn,
@@ -184,11 +223,25 @@ def process_job(job_id: str, user_id: int) -> None:
                     created_at=job["created_at"],
                     local_tz=LOCAL_TZ,
                 )
-        finally:
-            conn.close()
-        record_audit(user_id, "job_completed", f"任务 {job_id} 完成，生成 {len(generated_files)} 个文件")
+        record_audit(
+            user_id, "job_completed", f"任务 {job_id} 完成，生成 {len(generated_files)} 个文件"
+        )
     except Exception as exc:
         message = str(exc).strip() or exc.__class__.__name__
+        extra_fields: dict[str, Any] = {}
+        if audit_lines:
+            try:
+                if output_dir is not None:
+                    output_dir.mkdir(parents=True, exist_ok=True)
+                    (output_dir / "audit_matching_result.txt").write_text(
+                        "\n".join(audit_lines), encoding="utf-8"
+                    )
+                    extra_fields["output_path"] = str(output_dir)
+                extra_fields["audit_summary"] = _serialize_audit_summary(
+                    audit_lines, configs, locked_versions
+                )
+            except Exception:
+                pass
         update_job(
             job_id,
             status="failed",
@@ -198,6 +251,7 @@ def process_job(job_id: str, user_id: int) -> None:
             error_message=message,
             bundle_path=None,
             generated_files="[]",
+            **extra_fields,
         )
         record_audit(user_id, "job_failed", f"任务 {job_id} 失败: {message}")
 

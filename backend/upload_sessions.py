@@ -10,17 +10,19 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+from datetime import timedelta
 import json
 import os
+from pathlib import Path
+import re
 import secrets
 import shutil
 import sqlite3
-from dataclasses import dataclass
-from datetime import timedelta
-from pathlib import Path
+from typing import Any
 
 from backend.config import config, now_local
-from backend.db import db_connect
+from backend.db import db_session
 from core.log_layout import SystemStat, detect_log_root, preview_system_stats
 from core.report_service import load_config, report_file_name
 
@@ -46,7 +48,7 @@ class UploadPreview:
     suggested_report_date: str
     systems: list[SystemStat]
 
-    def to_payload(self, configs: dict) -> dict:
+    def to_payload(self, configs: dict[str, Any]) -> dict[str, Any]:
         return {
             "upload_id": self.upload_id,
             "log_root_label": self.log_root_label,
@@ -57,18 +59,41 @@ class UploadPreview:
                 {
                     "key": stat.key,
                     "display_name": stat.display_name,
+                    "monthly": stat.monthly,
                     "expected": stat.expected,
                     "actual": stat.actual,
                     "missing": stat.missing,
                     "has_logs": stat.has_logs,
-                    "output_name_template": output_name_template(stat.key, configs.get(stat.key, {})),
+                    "missing_hosts": list(stat.missing_hosts),
+                    "unconfigured_hosts": stat.unconfigured_hosts,
+                    "output_name_template": output_name_template(
+                        stat.key, configs.get(stat.key, {})
+                    ),
                 }
                 for stat in self.systems
             ],
         }
 
 
-def output_name_template(sys_key: str, info: dict) -> str:
+def normalize_preview_payload(
+    payload: dict[str, Any],
+    configs: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """为旧版持久化的 preview_json 补齐新增的 monthly / missing_hosts / unconfigured_hosts 默认值。"""
+    resolved_configs = configs if configs is not None else load_config(config.config_path)
+    systems = payload.get("systems")
+    if isinstance(systems, list):
+        for item in systems:
+            if not isinstance(item, dict):
+                continue
+            info = resolved_configs.get(str(item.get("key", "")), {})
+            item.setdefault("monthly", bool(info.get("monthly", False)))
+            item.setdefault("unconfigured_hosts", not bool(info.get("hosts")))
+            item.setdefault("missing_hosts", [])
+    return payload
+
+
+def output_name_template(sys_key: str, info: dict[str, Any]) -> str:
     """报告文件名模板，{date} 由前端替换。
 
     命名规则的真相在 core.report_service.report_file_name（生成与预览共用），
@@ -82,12 +107,12 @@ def infer_report_date(log_root: Path) -> str:
 
     巡检日志绝大多数是跑前一日的，所以推断不出来时默认昨天而不是今天。
     """
-    import re
-
     for name in (log_root.name, log_root.parent.name):
-        m = re.search(r"(\d{4})-(\d{1,2})-(\d{1,2})", name) or re.search(r"(\d{4})(\d{2})(\d{2})", name)
-        if m:
-            year, month, day = (int(g) for g in m.groups())
+        match = re.search(r"(\d{4})-(\d{1,2})-(\d{1,2})", name) or re.search(
+            r"(\d{4})(\d{2})(\d{2})", name
+        )
+        if match:
+            year, month, day = (int(group) for group in match.groups())
             try:
                 return f"{year:04d}-{month:02d}-{day:02d}"
             except ValueError:
@@ -100,7 +125,11 @@ def analyze(upload_id: str, prepared_dir: Path) -> UploadPreview:
     log_root = detect_log_root(prepared_dir, list(configs))
     detected = log_root is not None
     effective_root = log_root or prepared_dir
-    stats = preview_system_stats(effective_root, configs)
+    stats = preview_system_stats(
+        effective_root,
+        configs,
+        templates_dir=config.template_dir,
+    )
     return UploadPreview(
         upload_id=upload_id,
         log_root_label=effective_root.name,
@@ -114,33 +143,30 @@ def analyze(upload_id: str, prepared_dir: Path) -> UploadPreview:
 def create(user_id: int, upload_id: str, prepared_dir: Path, preview: UploadPreview) -> None:
     configs = load_config(config.config_path)
     created = now_local()
-    conn = db_connect()
-    with conn:
-        conn.execute(
-            """
-            INSERT INTO upload_sessions (id, user_id, root_path, preview_json, created_at, expires_at)
-            VALUES (?, ?, ?, ?, ?, ?)
-            """,
-            (
-                upload_id,
-                user_id,
-                str(prepared_dir),
-                json.dumps(preview.to_payload(configs), ensure_ascii=False),
-                created.isoformat(),
-                (created + timedelta(hours=SESSION_TTL_HOURS)).isoformat(),
-            ),
-        )
-    conn.close()
+    with db_session() as conn:
+        with conn:
+            conn.execute(
+                """
+                INSERT INTO upload_sessions (id, user_id, root_path, preview_json, created_at, expires_at)
+                VALUES (?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    upload_id,
+                    user_id,
+                    str(prepared_dir),
+                    json.dumps(preview.to_payload(configs), ensure_ascii=False),
+                    created.isoformat(),
+                    (created + timedelta(hours=SESSION_TTL_HOURS)).isoformat(),
+                ),
+            )
 
 
 def get(upload_id: str, user_id: int) -> sqlite3.Row | None:
-    conn = db_connect()
-    row = conn.execute(
-        "SELECT * FROM upload_sessions WHERE id = ? AND user_id = ?",
-        (upload_id, user_id),
-    ).fetchone()
-    conn.close()
-    return row
+    with db_session() as conn:
+        return conn.execute(
+            "SELECT * FROM upload_sessions WHERE id = ? AND user_id = ?",
+            (upload_id, user_id),
+        ).fetchone()
 
 
 def is_expired(row: sqlite3.Row) -> bool:
@@ -149,11 +175,12 @@ def is_expired(row: sqlite3.Row) -> bool:
 
 def drop(upload_id: str) -> None:
     """删除会话记录及其暂存目录。"""
-    conn = db_connect()
-    row = conn.execute("SELECT root_path FROM upload_sessions WHERE id = ?", (upload_id,)).fetchone()
-    with conn:
-        conn.execute("DELETE FROM upload_sessions WHERE id = ?", (upload_id,))
-    conn.close()
+    with db_session() as conn:
+        row = conn.execute(
+            "SELECT root_path FROM upload_sessions WHERE id = ?", (upload_id,)
+        ).fetchone()
+        with conn:
+            conn.execute("DELETE FROM upload_sessions WHERE id = ?", (upload_id,))
     if row:
         _remove_session_dir(Path(row["root_path"]), upload_id)
 
@@ -175,31 +202,29 @@ def promote(upload_id: str, job_id: str) -> Path:
     source = staging_root() / upload_id
     target = config.upload_dir / job_id
     os.replace(source, target)
-    conn = db_connect()
-    with conn:
-        conn.execute("DELETE FROM upload_sessions WHERE id = ?", (upload_id,))
-    conn.close()
+    with db_session() as conn:
+        with conn:
+            conn.execute("DELETE FROM upload_sessions WHERE id = ?", (upload_id,))
     return target / "prepared"
 
 
 def collect_garbage() -> None:
     """清掉过期会话，以及数量超限时最旧的那些。"""
-    conn = db_connect()
-    expired = conn.execute(
-        "SELECT id, root_path FROM upload_sessions WHERE expires_at <= ?",
-        (now_local().isoformat(),),
-    ).fetchall()
-    surplus = conn.execute(
-        "SELECT id, root_path FROM upload_sessions ORDER BY created_at DESC LIMIT -1 OFFSET ?",
-        (MAX_STAGING_SESSIONS,),
-    ).fetchall()
-    stale = {row["id"]: row["root_path"] for row in (*expired, *surplus)}
-    if stale:
-        with conn:
-            conn.executemany(
-                "DELETE FROM upload_sessions WHERE id = ?", [(key,) for key in stale]
-            )
-    conn.close()
+    with db_session() as conn:
+        expired = conn.execute(
+            "SELECT id, root_path FROM upload_sessions WHERE expires_at <= ?",
+            (now_local().isoformat(),),
+        ).fetchall()
+        surplus = conn.execute(
+            "SELECT id, root_path FROM upload_sessions ORDER BY created_at DESC LIMIT -1 OFFSET ?",
+            (MAX_STAGING_SESSIONS,),
+        ).fetchall()
+        stale = {row["id"]: row["root_path"] for row in (*expired, *surplus)}
+        if stale:
+            with conn:
+                conn.executemany(
+                    "DELETE FROM upload_sessions WHERE id = ?", [(key,) for key in stale]
+                )
     for upload_id, root_path in stale.items():
         _remove_session_dir(Path(root_path), upload_id)
 
@@ -207,9 +232,8 @@ def collect_garbage() -> None:
     root = staging_root()
     if not root.exists():
         return
-    conn = db_connect()
-    known = {row["id"] for row in conn.execute("SELECT id FROM upload_sessions").fetchall()}
-    conn.close()
+    with db_session() as conn:
+        known = {row["id"] for row in conn.execute("SELECT id FROM upload_sessions").fetchall()}
     for path in root.iterdir():
         if path.is_dir() and path.name not in known:
             shutil.rmtree(path, ignore_errors=True)

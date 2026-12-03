@@ -1,10 +1,13 @@
-"""上传落盘、解压与日志目录布局识别。"""
+"""上传落盘、解压与散落日志智能归类。"""
 
 from __future__ import annotations
 
-import shutil
-import zipfile
+from collections import Counter
 from pathlib import Path
+import re
+import shutil
+from typing import Any
+import zipfile
 
 from fastapi import HTTPException, UploadFile
 
@@ -13,7 +16,14 @@ from backend.config import (
     MAX_EXTRACTED_FILES,
     MAX_UPLOAD_BYTES,
     SYSTEM_DIR_NAMES,
+    config,
     now_local,
+)
+from core.log_layout import RE_PROMPT_HOST, all_known_system_dir_names
+from core.report_service import load_config
+
+RE_CONFIG_TRAIL = re.compile(
+    r"(?:[_-](?:\d{4}[-]?\d{2}[-]?\d{2}|\d{6,14}|\d+\.\d+\.\d+\.\d+))+$"
 )
 
 
@@ -52,67 +62,142 @@ def is_supported_upload(path: Path) -> bool:
     return path.suffix.lower() in {".zip", ".log"}
 
 
-def infer_system_dir_from_log_name(path: Path) -> str:
+def _resolve_configs(configs: dict[str, Any] | None) -> dict[str, Any]:
+    if configs is not None:
+        return configs
+    try:
+        return load_config(config.config_path)
+    except Exception:
+        return {}
+
+
+def _read_prompt_host(path: Path) -> str:
+    if not path.is_file():
+        return ""
+    try:
+        with path.open("rb") as handle:
+            raw = handle.read(4096)
+    except OSError:
+        return ""
+    text = ""
+    for encoding in ("utf-8-sig", "utf-8", "gbk", "gb18030"):
+        try:
+            text = raw.decode(encoding)
+            break
+        except UnicodeDecodeError:
+            continue
+    if not text:
+        text = raw.decode("utf-8", errors="ignore")
+    prompts = [item.strip() for item in RE_PROMPT_HOST.findall(text) if item.strip()]
+    return Counter(prompts).most_common(1)[0][0].lower() if prompts else ""
+
+
+def _infer_config_prefixed_system(path: Path, configs: dict[str, Any]) -> str:
+    rest = path.stem[len("Config_") :]
+    rest_lower = rest.lower()
+    device_token = RE_CONFIG_TRAIL.sub("", rest_lower).strip("_- ")
+
+    exact_host_to_sys: dict[str, str] = {}
+    host_candidates: list[tuple[str, str]] = []
+    for sys_key, info in configs.items():
+        if not isinstance(info, dict):
+            continue
+        for host_name in (info.get("hosts") or {}).values():
+            norm_host = str(host_name).strip().lower()
+            if not norm_host:
+                continue
+            exact_host_to_sys.setdefault(norm_host, sys_key)
+            if len(norm_host) >= 3:
+                host_candidates.append((norm_host, sys_key))
+
+    if device_token and device_token in exact_host_to_sys:
+        return exact_host_to_sys[device_token]
+
+    # 按主机名长度从长到短匹配边界（防止 JZ-5GToB-EOR-01 抢走 JZ-5GToB-EOR-01-HW）
+    host_candidates.sort(key=lambda pair: len(pair[0]), reverse=True)
+    for norm_host, sys_key in host_candidates:
+        pattern = rf"(?<![a-z0-9]){re.escape(norm_host)}(?![a-z0-9])"
+        if re.search(pattern, device_token or rest_lower):
+            return sys_key
+
+    prompt_host = _read_prompt_host(path)
+    if prompt_host and prompt_host in exact_host_to_sys:
+        return exact_host_to_sys[prompt_host]
+
+    return "5GTob月巡检"
+
+
+def infer_system_dir_from_log_name(
+    path: Path,
+    configs: dict[str, Any] | None = None,
+) -> str:
+    resolved_configs = _resolve_configs(configs)
     stem_upper = path.stem.upper()
-    # TOB月巡检脚本.vbs 的设备日志统一叫 Config_<设备名>_<IP>_<时间戳>.log
+
     if stem_upper.startswith("CONFIG_"):
-        return "5GTob月巡检"
-    for system_name in SYSTEM_DIR_NAMES:
-        if stem_upper.startswith(system_name.upper() + "_"):
-            return system_name
+        return _infer_config_prefixed_system(path, resolved_configs)
+
+    prefix_map: dict[str, str] = {}
+    for system_name in (*resolved_configs.keys(), *SYSTEM_DIR_NAMES):
+        prefix_map.setdefault(system_name.upper(), system_name)
+        if system_name.startswith("NM"):
+            prefix_map.setdefault(system_name.replace("NM", "NetMgmt").upper(), system_name)
+
+    for upper_prefix in sorted(prefix_map, key=len, reverse=True):
+        if stem_upper.startswith(upper_prefix + "_"):
+            return prefix_map[upper_prefix]
     return ""
 
 
-def copy_uploaded_logs(saved_files: list[Path], target_dir: Path) -> bool:
+def move_uploaded_logs(
+    saved_files: list[Path],
+    input_dir: Path,
+    target_dir: Path,
+    configs: dict[str, Any] | None = None,
+) -> bool:
     log_files = [path for path in saved_files if path.suffix.lower() == ".log"]
     if not log_files:
         return False
 
-    has_nested_layout = any(len(path.relative_to(target_dir.parent / "input").parts) > 1 for path in log_files)
+    resolved_configs = _resolve_configs(configs)
+    has_nested_layout = any(len(path.relative_to(input_dir).parts) > 1 for path in log_files)
     if has_nested_layout:
         for log_file in log_files:
-            relative_path = log_file.relative_to(target_dir.parent / "input")
+            relative_path = log_file.relative_to(input_dir)
             destination = target_dir / relative_path
             destination.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(log_file, destination)
+            shutil.move(str(log_file), str(destination))
         return True
 
     date_dir = target_dir / now_local().strftime("%Y-%m-%d")
     date_dir.mkdir(parents=True, exist_ok=True)
     for log_file in log_files:
-        system_dir = infer_system_dir_from_log_name(log_file)
+        system_dir = infer_system_dir_from_log_name(log_file, resolved_configs)
         destination_dir = date_dir / system_dir if system_dir else date_dir
         destination_dir.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(log_file, destination_dir / log_file.name)
+        shutil.move(str(log_file), str(destination_dir / log_file.name))
     return True
 
 
-def detect_log_root(path: Path) -> Path:
-    candidates = [path]
-    candidates.extend(child for child in path.iterdir() if child.is_dir())
-    for candidate in candidates:
-        if any((candidate / name).exists() for name in SYSTEM_DIR_NAMES):
-            return candidate
-    date_dirs = sorted(child for child in path.rglob("*") if child.is_dir() and "-" in child.name)
-    if date_dirs:
-        return date_dirs[0]
-    raise HTTPException(status_code=400, detail="无法识别日志目录结构")
+def sort_loose_logs(
+    prepared_dir: Path,
+    configs: dict[str, Any] | None = None,
+) -> None:
+    """把散落在日期目录（或根目录）下的零散 .log 按文件名智能归入系统目录。
 
-
-def sort_loose_logs(prepared_dir: Path) -> None:
-    """把散落在日期目录（或根目录）下的零散 .log 按文件名前缀归入系统目录。
-
-    zip 解压后日志若直接散落、没带系统子目录，平台无法归属任何系统，
-    预览就会报"全部未检测到日志"。与直接上传 .log 文件（copy_uploaded_logs）
-    的处理对齐：已处在系统目录里的文件不动，summary 文件跳过。
+    已处在任意已知系统目录（含 NetMgmt1~3 别名）下的文件保持不动，summary 文件跳过。
     """
-    known_dirs = set(SYSTEM_DIR_NAMES) | {"NetMgmt1", "NetMgmt2", "NetMgmt3"}
+    resolved_configs = _resolve_configs(configs)
+    system_keys = list(dict.fromkeys([*resolved_configs.keys(), *SYSTEM_DIR_NAMES]))
+    known_dirs = all_known_system_dir_names(system_keys)
+
     for log_file in sorted(prepared_dir.rglob("*.log")):
-        if "summary" in log_file.name:
+        if "summary" in log_file.name.lower():
             continue
-        if log_file.parent.name in known_dirs:
+        rel_parent_parts = log_file.relative_to(prepared_dir).parts[:-1]
+        if any(part in known_dirs for part in rel_parent_parts):
             continue
-        system_name = infer_system_dir_from_log_name(log_file)
+        system_name = infer_system_dir_from_log_name(log_file, resolved_configs)
         if not system_name:
             continue
         target_dir = log_file.parent / system_name
@@ -123,34 +208,42 @@ def sort_loose_logs(prepared_dir: Path) -> None:
 def save_uploads(job_dir: Path, files: list[UploadFile]) -> Path:
     input_dir = job_dir / "input"
     input_dir.mkdir(parents=True, exist_ok=True)
-    total_size = 0
-    saved_files: list[Path] = []
-    for upload in files:
-        if not upload.filename:
-            continue
-        relative_name = sanitize_member_name(upload.filename)
-        relative_path = Path(relative_name)
-        if not is_supported_upload(relative_path):
-            raise HTTPException(status_code=400, detail=f"不支持的文件类型: {upload.filename}")
-        target = input_dir / relative_path
-        target.parent.mkdir(parents=True, exist_ok=True)
-        with target.open("wb") as handle:
-            while chunk := upload.file.read(1024 * 1024):
-                total_size += len(chunk)
-                if total_size > MAX_UPLOAD_BYTES:
-                    raise HTTPException(status_code=400, detail="上传文件总大小超出限制")
-                handle.write(chunk)
-        saved_files.append(target)
-
     prepared_dir = job_dir / "prepared"
-    prepared_dir.mkdir(parents=True, exist_ok=True)
 
-    zip_files = [path for path in saved_files if path.suffix.lower() == ".zip"]
-    copied_logs = copy_uploaded_logs(saved_files, prepared_dir)
-    for zip_file in zip_files:
-        extract_zip_safe(zip_file, prepared_dir)
-    sort_loose_logs(prepared_dir)
+    try:
+        total_size = 0
+        saved_files: list[Path] = []
+        for upload in files:
+            if not upload.filename:
+                continue
+            relative_name = sanitize_member_name(upload.filename)
+            relative_path = Path(relative_name)
+            if not is_supported_upload(relative_path):
+                raise HTTPException(status_code=400, detail=f"不支持的文件类型: {upload.filename}")
+            target = input_dir / relative_path
+            target.parent.mkdir(parents=True, exist_ok=True)
+            with target.open("wb") as handle:
+                while chunk := upload.file.read(1024 * 1024):
+                    total_size += len(chunk)
+                    if total_size > MAX_UPLOAD_BYTES:
+                        raise HTTPException(status_code=400, detail="上传文件总大小超出限制")
+                    handle.write(chunk)
+            saved_files.append(target)
 
-    if zip_files or copied_logs:
+        prepared_dir.mkdir(parents=True, exist_ok=True)
+        configs = _resolve_configs(None)
+
+        zip_files = [path for path in saved_files if path.suffix.lower() == ".zip"]
+        moved_logs = move_uploaded_logs(saved_files, input_dir, prepared_dir, configs)
+        for zip_file in zip_files:
+            try:
+                extract_zip_safe(zip_file, prepared_dir)
+            finally:
+                zip_file.unlink(missing_ok=True)
+        sort_loose_logs(prepared_dir, configs)
+    finally:
+        shutil.rmtree(input_dir, ignore_errors=True)
+
+    if zip_files or moved_logs:
         return prepared_dir
     raise HTTPException(status_code=400, detail="未发现可处理的日志文件")

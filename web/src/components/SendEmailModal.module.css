@@ -1,0 +1,328 @@
+/* 白名单胶囊点选式邮件分发台样式（Design System 2.0）—— 100% var(--app-*)、零 Hex、零 .ant-* 穿透 */
+
+.modalStack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.modalLead {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--app-text-2);
+}
+
+/* ---------------------------------------------------------------- 顶部汇总与快捷操作栏 */
+
+.summaryBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 11px 14px;
+  border-radius: var(--app-radius);
+  border: 1px solid var(--app-primary-border);
+  background: var(--app-primary-bg);
+}
+
+.summaryMetrics {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: var(--app-text);
+}
+
+.summaryNum {
+  font-family: var(--app-font-code);
+  font-variant-numeric: tabular-nums;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--app-primary);
+}
+
+.summaryDivider {
+  color: var(--app-text-4);
+}
+
+.summarySkipHint {
+  font-size: 12px;
+  color: var(--app-warning);
+}
+
+.summaryActions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+/* ---------------------------------------------------------------- 警告与失败提示横幅 */
+
+.noticeBanner {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: var(--app-radius);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.noticeWarning {
+  border: 1px solid var(--app-warning-border);
+  background: var(--app-warning-bg);
+  color: var(--app-text);
+}
+
+.noticeError {
+  border: 1px solid var(--app-error-border);
+  background: var(--app-error-bg);
+  color: var(--app-text);
+}
+
+.noticeContent {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+
+.noticeIconWarn {
+  color: var(--app-warning);
+  margin-top: 2px;
+  flex-shrink: 0;
+}
+
+.noticeIconErr {
+  color: var(--app-error);
+  margin-top: 2px;
+  flex-shrink: 0;
+}
+
+.noticeTextWrap {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.noticeTitle {
+  font-weight: 600;
+}
+
+.noticeDesc {
+  font-size: 12px;
+  color: var(--app-text-2);
+  overflow-wrap: anywhere;
+}
+
+/* ---------------------------------------------------------------- 表格包裹容器与文件列 */
+
+.tableBox {
+  border-radius: var(--app-radius);
+  border: 1px solid var(--app-border);
+  overflow: hidden;
+}
+
+.fileCell {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  min-width: 0;
+}
+
+.fileIconWrap {
+  margin-top: 1px;
+  flex-shrink: 0;
+}
+
+.fileMeta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.fileName {
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--app-text);
+  word-break: break-all;
+}
+
+.fileNameFailed {
+  color: var(--app-error);
+  font-weight: 600;
+}
+
+.fileSubMeta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.fileSize {
+  font-family: var(--app-font-code);
+  font-size: 11px;
+  color: var(--app-text-3);
+}
+
+.fileErrorReason {
+  font-size: 11.5px;
+  color: var(--app-error);
+  line-height: 1.35;
+}
+
+/* ---------------------------------------------------------------- 可点选白名单邮箱胶囊组 */
+
+.recipientCell {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+@media (max-width: 680px) {
+  .recipientCell {
+    flex-direction: column;
+    gap: 6px;
+  }
+}
+
+.pillGroup {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  min-width: 0;
+  flex: 1;
+}
+
+.emailPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px dashed var(--app-border);
+  background: var(--app-bg-subtle);
+  color: var(--app-text-3);
+  font-family: var(--app-font-code);
+  font-size: 12px;
+  line-height: 1.35;
+  cursor: pointer;
+  transition:
+    border-color var(--app-transition),
+    background-color var(--app-transition),
+    color var(--app-transition);
+}
+
+.emailPill:focus-visible {
+  outline: 2px solid var(--app-primary);
+  outline-offset: 2px;
+}
+
+.emailPill:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.emailPill:hover:not(:disabled) {
+  border-color: var(--app-primary);
+  color: var(--app-text);
+}
+
+.emailPillChecked {
+  border-style: solid;
+  border-color: var(--app-primary-border);
+  background: var(--app-primary-bg);
+  color: var(--app-primary);
+  font-weight: 500;
+}
+
+.pillCheckIcon {
+  font-size: 10.5px;
+}
+
+.pillPlusIcon {
+  font-size: 10px;
+  opacity: 0.7;
+}
+
+.rowQuickActions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.microBtn {
+  padding: 2px 6px;
+  border: none;
+  border-radius: var(--app-radius-sm);
+  background: transparent;
+  color: var(--app-text-3);
+  font-size: 11.5px;
+  cursor: pointer;
+  transition:
+    color var(--app-transition),
+    background-color var(--app-transition);
+}
+
+.microBtn:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.microBtn:hover:not(:disabled) {
+  background: var(--app-bg-hover);
+  color: var(--app-primary);
+}
+
+.microSep {
+  font-size: 11px;
+  color: var(--app-border);
+}
+
+.emptyWhitelistRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.emptyWhitelistHint {
+  font-size: 12px;
+  color: var(--app-text-3);
+}
+
+/* ---------------------------------------------------------------- 底部按钮栏 */
+
+.footerBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-top: 4px;
+}
+
+.footerHint {
+  font-size: 12px;
+  color: var(--app-text-3);
+}
+
+.footerButtons {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}

@@ -1,0 +1,810 @@
+/* 任务诊断与交付中心样式（Design System 2.0）—— 100% var(--app-*)、零 Hex、零 .ant-* 穿透 */
+
+.pageStack {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+/* ---------------------------------------------------------------- 顶部任务英雄状态舱 */
+
+.heroPod {
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--app-radius-lg);
+  border: 1px solid var(--app-border);
+  background: var(--app-bg-container);
+  box-shadow: var(--app-shadow-card);
+  overflow: hidden;
+}
+
+.heroTop {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 24px;
+  padding: 20px 24px;
+  align-items: start;
+}
+
+@media (max-width: 992px) {
+  .heroTop {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+  }
+}
+
+.heroLeft {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.heroIdentity {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.heroTitleRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.heroJobId {
+  margin: 0;
+  font-family: var(--app-font-code);
+  font-variant-numeric: tabular-nums;
+  font-size: 21px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+  color: var(--app-text);
+  word-break: break-all;
+}
+
+.heroStageText {
+  margin: 0;
+  font-size: 13px;
+  color: var(--app-text-2);
+  line-height: 1.5;
+}
+
+.metaGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px 14px;
+  padding: 12px 14px;
+  border-radius: var(--app-radius);
+  border: 1px solid var(--app-border-2);
+  background: var(--app-bg-subtle);
+}
+
+@media (max-width: 1120px) {
+  .metaGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 576px) {
+  .metaGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.metaItem {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.metaItemFull {
+  grid-column: 1 / -1;
+  padding-top: 8px;
+  border-top: 1px dashed var(--app-border-2);
+}
+
+.metaLabel {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--app-text-3);
+}
+
+.metaValue {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--app-text);
+  min-width: 0;
+}
+
+.metaMono {
+  font-family: var(--app-font-code);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.metaSubtle {
+  font-size: 11.5px;
+  color: var(--app-text-3);
+}
+
+.logRootRow {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.logRootText {
+  font-family: var(--app-font-code);
+  font-size: 12.5px;
+  color: var(--app-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.scopeCapsules {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 2px;
+}
+
+.scopeTag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 9px;
+  border-radius: var(--app-radius-sm);
+  border: 1px solid var(--app-border);
+  background: var(--app-bg-container);
+  font-size: 12px;
+  color: var(--app-text-2);
+}
+
+.scopeTagAll {
+  border-color: var(--app-primary-border);
+  background: var(--app-primary-bg);
+  color: var(--app-primary);
+  font-weight: 500;
+}
+
+.scopeTagMonthly {
+  border-color: var(--app-violet-border);
+  background: var(--app-violet-bg);
+  color: var(--app-violet);
+  font-weight: 500;
+}
+
+.scopeTagLocked {
+  border-color: var(--app-accent-cyan-border);
+  background: var(--app-accent-cyan-bg);
+  color: var(--app-accent-cyan);
+  font-weight: 500;
+}
+
+.lockedVerCode {
+  font-family: var(--app-font-code);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 0 5px;
+  border-radius: 4px;
+  background: var(--app-bg-container);
+  border: 1px solid var(--app-accent-cyan-border);
+}
+
+/* ---------------------------------------------------------------- 英雄舱右侧仪表与动作栏 */
+
+.heroRight {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+@media (max-width: 992px) {
+  .heroRight {
+    flex-flow: row wrap;
+    align-items: center;
+    justify-content: space-between;
+    padding-top: 12px;
+    border-top: 1px solid var(--app-border-2);
+  }
+}
+
+.gaugePanel {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 14px;
+  border-radius: var(--app-radius);
+  border: 1px solid var(--app-border-2);
+  background: var(--app-bg-subtle);
+}
+
+.gaugeInfo {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.gaugeTitle {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--app-text);
+}
+
+.gaugeCaption {
+  font-size: 11.5px;
+  color: var(--app-text-3);
+  max-width: 150px;
+  line-height: 1.4;
+}
+
+.heroActionRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* ---------------------------------------------------------------- 六步流水线与错误诊断横幅 */
+
+.pipelineDock {
+  padding: 16px 24px;
+  border-top: 1px solid var(--app-border-2);
+  background: var(--app-bg-subtle);
+}
+
+.errorBanner {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 24px;
+  border-top: 1px solid var(--app-error-border);
+  background: var(--app-error-bg);
+}
+
+.errorBannerMain {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+}
+
+.errorBannerIcon {
+  color: var(--app-error);
+  font-size: 16px;
+  margin-top: 2px;
+  flex-shrink: 0;
+}
+
+.errorBannerContent {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.errorBannerTitle {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--app-error);
+}
+
+.errorBannerDetail {
+  font-family: var(--app-font-code);
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--app-text);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+/* ---------------------------------------------------------------- 通用分区面板容器 */
+
+.sectionCard {
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--app-radius-lg);
+  border: 1px solid var(--app-border);
+  background: var(--app-bg-container);
+  box-shadow: var(--app-shadow-card);
+  overflow: hidden;
+}
+
+.sectionHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--app-border-2);
+}
+
+.sectionTitleGroup {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.sectionTitle {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--app-text);
+}
+
+.sectionCountPill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--app-border-2);
+  background: var(--app-bg-subtle);
+  font-family: var(--app-font-code);
+  font-size: 12px;
+  color: var(--app-text-2);
+}
+
+.sectionBody {
+  padding: 18px 20px;
+}
+
+/* ---------------------------------------------------------------- 报告交付物画廊 */
+
+.deliverableGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+  gap: 12px;
+}
+
+.docCard {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 15px;
+  border-radius: var(--app-radius);
+  border: 1px solid var(--app-border);
+  background: var(--app-bg-subtle);
+  transition:
+    border-color var(--app-transition),
+    background-color var(--app-transition),
+    box-shadow var(--app-transition);
+}
+
+.docCard:hover {
+  border-color: var(--app-border-highlight);
+  background: var(--app-bg-elevated);
+  box-shadow: var(--app-shadow-card-hover);
+}
+
+.docCardLeft {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+  flex: 1;
+}
+
+.docIconBox {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--app-radius-sm);
+  background: var(--app-bg-container);
+  border: 1px solid var(--app-border-2);
+  flex-shrink: 0;
+}
+
+.docMeta {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  flex: 1;
+}
+
+.docName {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--app-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.docSubRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.docSizeText {
+  font-family: var(--app-font-code);
+  font-size: 11.5px;
+  color: var(--app-text-3);
+}
+
+.auditMatchBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-family: var(--app-font-code);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.badgeAllHit {
+  border: 1px solid var(--app-success-border);
+  background: var(--app-success-bg);
+  color: var(--app-success);
+}
+
+.badgeHasMiss {
+  border: 1px solid var(--app-error-border);
+  background: var(--app-error-bg);
+  color: var(--app-error);
+}
+
+.badgeDynamic {
+  border: 1px solid var(--app-accent-cyan-border);
+  background: var(--app-accent-cyan-bg);
+  color: var(--app-accent-cyan);
+}
+
+/* ---------------------------------------------------------------- 设备匹配审计诊断台 */
+
+.auditToolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--app-border-2);
+  background: var(--app-bg-subtle);
+}
+
+.auditSummaryPills {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.summaryStatPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: var(--app-radius-sm);
+  border: 1px solid var(--app-border);
+  background: var(--app-bg-container);
+  font-size: 12px;
+  color: var(--app-text-2);
+}
+
+.summaryStatNum {
+  font-family: var(--app-font-code);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--app-text);
+}
+
+.summaryStatOk {
+  color: var(--app-success);
+}
+
+.summaryStatFail {
+  color: var(--app-error);
+}
+
+.auditControls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.auditSearch {
+  width: 250px;
+  max-width: 100%;
+}
+
+.failedSegLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.failedSegCount {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--app-error-bg);
+  color: var(--app-error);
+  font-family: var(--app-font-code);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.auditGroupStack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 20px;
+}
+
+.auditGroupCard {
+  border-radius: var(--app-radius);
+  border: 1px solid var(--app-border);
+  background: var(--app-bg-container);
+  overflow: hidden;
+}
+
+.auditGroupCardAlert {
+  border-color: var(--app-error-border);
+}
+
+.auditGroupHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  width: 100%;
+  padding: 11px 15px;
+  border: none;
+  background: var(--app-bg-subtle);
+  color: var(--app-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--app-transition);
+}
+
+.auditGroupHeader:hover {
+  background: var(--app-bg-hover);
+}
+
+.auditGroupHeader:focus-visible {
+  outline: 2px solid var(--app-primary);
+  outline-offset: -2px;
+}
+
+.groupHeaderLeft {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.chevronIcon {
+  font-size: 11px;
+  color: var(--app-text-3);
+  transition: transform var(--app-transition);
+}
+
+.chevronExpanded {
+  transform: rotate(90deg);
+}
+
+.groupDisplayName {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--app-text);
+}
+
+.groupSysKey {
+  font-family: var(--app-font-code);
+  font-size: 11.5px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  border: 1px solid var(--app-border-2);
+  background: var(--app-bg-container);
+  color: var(--app-text-3);
+}
+
+.groupHeaderRight {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.groupCountHit {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--app-success-border);
+  background: var(--app-success-bg);
+  font-family: var(--app-font-code);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--app-success);
+}
+
+.groupCountMiss {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--app-error-border);
+  background: var(--app-error-bg);
+  font-family: var(--app-font-code);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--app-error);
+}
+
+.groupCountZero {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--app-border-2);
+  background: var(--app-bg-container);
+  font-family: var(--app-font-code);
+  font-size: 11.5px;
+  color: var(--app-text-3);
+}
+
+.miniRatioTrack {
+  display: flex;
+  width: 84px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--app-border-2);
+  overflow: hidden;
+}
+
+.miniRatioHit {
+  height: 100%;
+  background: var(--app-success);
+}
+
+.miniRatioFail {
+  height: 100%;
+  background: var(--app-error);
+}
+
+.auditItemList {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--app-border-2);
+}
+
+.auditItemRow {
+  display: grid;
+  grid-template-columns: 78px minmax(180px, 1.2fr) minmax(150px, 0.9fr) minmax(220px, 1.5fr);
+  align-items: center;
+  gap: 12px;
+  padding: 9px 15px;
+  border-bottom: 1px solid var(--app-border-2);
+  border-left: 3px solid transparent;
+  font-size: 12.5px;
+}
+
+.auditItemRow:last-child {
+  border-bottom: none;
+}
+
+@media (max-width: 900px) {
+  .auditItemRow {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+}
+
+.auditItemFailed {
+  border-left-color: var(--app-error);
+  background: var(--app-error-bg);
+}
+
+.slotCell {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--app-font-code);
+  font-weight: 600;
+}
+
+.slotOk {
+  color: var(--app-success);
+}
+
+.slotFail {
+  color: var(--app-error);
+}
+
+.hostCell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.hostPrimary {
+  font-family: var(--app-font-code);
+  font-weight: 600;
+  color: var(--app-text);
+  word-break: break-all;
+}
+
+.hostSecondary {
+  font-family: var(--app-font-code);
+  font-size: 11px;
+  color: var(--app-text-3);
+}
+
+.ipCell {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--app-font-code);
+  color: var(--app-text-2);
+}
+
+.ipEmpty {
+  color: var(--app-text-4);
+}
+
+.evidenceCell {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.logFileText {
+  font-family: var(--app-font-code);
+  font-size: 12px;
+  color: var(--app-text-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 240px;
+}
+
+.failReasonText {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--app-error);
+  overflow-wrap: anywhere;
+}
+
+.dynamicAuditNote {
+  padding: 12px 16px;
+  font-size: 12.5px;
+  color: var(--app-accent-cyan);
+  background: var(--app-accent-cyan-bg);
+  border-top: 1px solid var(--app-accent-cyan-border);
+}

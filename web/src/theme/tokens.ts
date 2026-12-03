@@ -1,4 +1,4 @@
-import { blue, blueDark, dark, fontFamily, fontFamilyCode, light } from './palette'
+import { cobalt, cobaltDark, dark, fontFamily, fontFamilyCode, light } from './palette'
 
 const shared = {
   fontFamily,
@@ -11,34 +11,41 @@ const shared = {
   fontSizeHeading3: 18,
   fontSizeHeading4: 16,
   fontSizeHeading5: 14,
-  borderRadiusXS: 2,
-  borderRadiusSM: 4,
-  borderRadius: 6,
-  borderRadiusLG: 8,
-  controlHeight: 32,
+  borderRadiusXS: 4,
+  borderRadiusSM: 6,
+  borderRadius: 8,
+  borderRadiusLG: 10,
+  controlHeight: 34,
   controlHeightSM: 26,
-  controlHeightLG: 38,
+  controlHeightLG: 40,
   sizeUnit: 4,
   sizeStep: 4,
   wireframe: false,
+  motionDurationFast: '0.12s',
   motionDurationMid: '0.16s',
 }
 
-// 卡片零阴影，靠 1px 边框划界；只有浮层有阴影
-const shadowLight = '0 6px 16px -8px rgba(16,24,40,.14), 0 9px 28px 0 rgba(16,24,40,.08)'
-const shadowDark = '0 8px 24px -6px rgba(0,0,0,.55), 0 2px 8px rgba(0,0,0,.40)'
-
 export const lightToken = {
   ...shared,
-  colorPrimary: blue[6],
-  colorInfo: blue[6],
+  colorPrimary: cobalt[6],
+  colorPrimaryHover: cobalt[7],
+  colorPrimaryBg: light.primaryBg,
+  colorPrimaryBorder: light.primaryBorder,
+  colorInfo: cobalt[6],
   colorSuccess: light.success,
+  colorSuccessBg: light.successBg,
+  colorSuccessBorder: light.successBorder,
   colorWarning: light.warning,
+  colorWarningBg: light.warningBg,
+  colorWarningBorder: light.warningBorder,
   colorError: light.error,
+  colorErrorBg: light.errorBg,
+  colorErrorBorder: light.errorBorder,
   colorBgLayout: light.bgLayout,
   colorBgContainer: light.bgContainer,
   colorBgElevated: light.bgElevated,
-  colorFillTertiary: light.fillTertiary,
+  colorFillTertiary: light.bgSubtle,
+  colorFillSecondary: light.bgHover,
   colorBorder: light.border,
   colorBorderSecondary: light.borderSecondary,
   colorText: light.text,
@@ -47,21 +54,31 @@ export const lightToken = {
   colorTextQuaternary: light.textQuaternary,
   boxShadow: 'none',
   boxShadowTertiary: 'none',
-  boxShadowSecondary: shadowLight,
+  boxShadowSecondary: light.shadowPopup,
 }
 
 export const darkToken = {
   ...shared,
-  colorPrimary: blueDark.base,
-  colorInfo: blueDark.base,
+  colorPrimary: cobaltDark.base,
+  colorPrimaryHover: cobaltDark.hover,
+  colorPrimaryBg: dark.primaryBg,
+  colorPrimaryBorder: dark.primaryBorder,
+  colorInfo: cobaltDark.base,
   colorSuccess: dark.success,
+  colorSuccessBg: dark.successBg,
+  colorSuccessBorder: dark.successBorder,
   colorWarning: dark.warning,
+  colorWarningBg: dark.warningBg,
+  colorWarningBorder: dark.warningBorder,
   colorError: dark.error,
-  colorBgBase: dark.bgLayout, // 让 darkAlgorithm 从这个基色派生整套
+  colorErrorBg: dark.errorBg,
+  colorErrorBorder: dark.errorBorder,
+  colorBgBase: dark.bgLayout,
   colorBgLayout: dark.bgLayout,
   colorBgContainer: dark.bgContainer,
   colorBgElevated: dark.bgElevated,
-  colorFillTertiary: dark.fillTertiary,
+  colorFillTertiary: dark.bgSubtle,
+  colorFillSecondary: dark.bgHover,
   colorBorder: dark.border,
   colorBorderSecondary: dark.borderSecondary,
   colorText: dark.text,
@@ -70,7 +87,7 @@ export const darkToken = {
   colorTextQuaternary: dark.textQuaternary,
   boxShadow: 'none',
   boxShadowTertiary: 'none',
-  boxShadowSecondary: shadowDark,
+  boxShadowSecondary: dark.shadowPopup,
 }
 
 export type ThemeMode = 'light' | 'dark' | 'system'

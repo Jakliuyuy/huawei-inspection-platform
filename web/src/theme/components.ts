@@ -1,83 +1,104 @@
-import { blue, blueDark, dark, light } from './palette'
+import { cobalt, cobaltDark, dark, light } from './palette'
 import type { ResolvedMode } from './tokens'
 
 /**
- * antd 组件级 token。
+ * Antd 6 组件级 Token（Design System 2.0）。
  *
- * 每一条都替代了一处曾经的全局 CSS 穿透（.app-sider{...!important}、
- * .compact-card .ant-card-head、.compact-card .ant-table-wrapper 等）。
- * 需要改 antd 外观时先来这里找 token，不要写 .ant-* 选择器 ——
- * stylelint 会直接拦下。
+ * 彻底消除全局 .ant-* 穿透与暗色侧栏/触发器底色错位问题。
+ * 需要微调组件外观时统一在此维护 Token。
  */
 export function buildComponents(mode: ResolvedMode) {
   const isDark = mode === 'dark'
   const c = isDark ? dark : light
-  const primary = isDark ? blueDark.base : blue[6]
+  const primary = isDark ? cobaltDark.base : cobalt[6]
 
   return {
     Layout: {
-      siderBg: isDark ? '#131820' : c.bgContainer,
-      headerBg: isDark ? '#131820' : c.bgContainer,
+      siderBg: c.bgChrome,
+      lightSiderBg: c.bgChrome,
+      headerBg: c.bgChrome,
       bodyBg: c.bgLayout,
-      headerHeight: 52,
+      triggerBg: c.bgChrome,
+      lightTriggerBg: c.bgChrome,
+      triggerColor: c.textSecondary,
+      lightTriggerColor: c.textSecondary,
+      headerHeight: 56,
       headerPadding: '0 20px',
-      triggerBg: 'transparent',
     },
     Card: {
-      headerHeight: 44,
-      headerHeightSM: 38,
+      borderRadiusLG: 10,
+      headerHeight: 46,
+      headerHeightSM: 40,
       headerFontSize: 14,
       headerFontSizeSM: 13,
       headerBg: 'transparent',
-      bodyPadding: 16,
-      bodyPaddingSM: 12,
-      paddingLG: 16,
+      bodyPadding: 18,
+      bodyPaddingSM: 14,
+      paddingLG: 18,
       boxShadowTertiary: 'none',
     },
     Table: {
-      headerBg: c.fillTertiary,
+      headerBg: c.bgSubtle,
       headerColor: c.textSecondary,
       headerSplitColor: 'transparent',
-      cellPaddingBlock: 10,
-      cellPaddingInline: 12,
-      cellPaddingBlockSM: 7,
+      headerBorderRadius: 8,
+      cellPaddingBlock: 11,
+      cellPaddingInline: 14,
+      cellPaddingBlockSM: 8,
       cellPaddingInlineSM: 10,
-      rowHoverBg: isDark ? '#1C222A' : '#F7F9FC',
-      rowSelectedBg: isDark ? '#182430' : blue[1],
-      rowSelectedHoverBg: isDark ? '#1D2B39' : '#E3EDF8',
+      rowHoverBg: c.bgHover,
+      rowSelectedBg: c.primaryBg,
+      rowSelectedHoverBg: isDark ? '#172C4D' : cobalt[2],
       borderColor: c.borderSecondary,
       footerBg: 'transparent',
     },
     Menu: {
       itemHeight: 38,
       itemMarginInline: 8,
-      itemMarginBlock: 2,
-      itemBorderRadius: 6,
+      itemMarginBlock: 3,
+      itemBorderRadius: 8,
       itemBg: 'transparent',
-      itemSelectedBg: isDark ? '#1B2836' : blue[1],
-      itemSelectedColor: isDark ? '#7DB0EA' : blue[7],
-      itemHoverBg: isDark ? '#1C222A' : '#F2F5F9',
+      itemColor: c.textSecondary,
+      itemSelectedBg: c.primaryBg,
+      itemSelectedColor: primary,
+      itemHoverBg: c.bgHover,
+      itemHoverColor: c.text,
+      groupTitleColor: c.textTertiary,
+      groupTitleFontSize: 11,
       activeBarWidth: 0,
       activeBarBorderWidth: 0,
-      iconSize: 15,
-      collapsedIconSize: 16,
+      iconSize: 16,
+      collapsedIconSize: 17,
       subMenuItemBg: 'transparent',
     },
-    Statistic: { contentFontSize: 24, titleFontSize: 13 },
-    Tag: { defaultBg: c.neutralBg, borderRadiusSM: 4, lineHeightSM: 1.6 },
+    Statistic: {
+      contentFontSize: 24,
+      titleFontSize: 13,
+    },
+    Tag: {
+      defaultBg: c.neutralBg,
+      defaultColor: c.textSecondary,
+      borderRadiusSM: 6,
+      lineHeightSM: 1.6,
+    },
     Segmented: {
-      itemSelectedBg: isDark ? '#2A323C' : '#FFFFFF',
-      trackBg: isDark ? c.bgContainer : '#EEF1F6',
-      borderRadius: 6,
-      borderRadiusSM: 4,
+      itemSelectedBg: isDark ? c.bgElevated : '#FFFFFF',
+      itemSelectedColor: c.text,
+      itemColor: c.textSecondary,
+      itemHoverColor: c.text,
+      itemHoverBg: isDark ? 'rgba(255, 255, 255, 0.04)' : 'rgba(15, 23, 42, 0.04)',
+      trackBg: isDark ? c.bgSubtle : '#E6ECF5',
+      trackPadding: 3,
+      borderRadius: 8,
+      borderRadiusSM: 6,
     },
     Progress: {
       defaultColor: primary,
-      remainingColor: isDark ? c.borderSecondary : '#EBEFF4',
-      circleTextColor: 'inherit',
+      remainingColor: isDark ? c.border : '#E2E8F0',
+      circleTextColor: c.text,
     },
     Descriptions: {
-      labelBg: 'transparent',
+      labelBg: c.bgSubtle,
       itemPaddingBottom: 10,
       colonMarginRight: 8,
       titleMarginBottom: 12,
@@ -85,36 +106,75 @@ export function buildComponents(mode: ResolvedMode) {
     Modal: {
       headerBg: 'transparent',
       contentBg: c.bgElevated,
+      footerBg: 'transparent',
       titleFontSize: 16,
-      borderRadiusLG: 8,
+      borderRadiusLG: 12,
+    },
+    Drawer: {
+      colorBgElevated: c.bgContainer,
+      paddingLG: 20,
     },
     Tabs: {
       horizontalItemPadding: '10px 0',
       horizontalItemGutter: 24,
       titleFontSize: 14,
-      cardBg: 'transparent',
+      cardBg: c.bgSubtle,
       inkBarColor: primary,
+      itemSelectedColor: primary,
+      itemHoverColor: primary,
     },
-    Alert: { withDescriptionPadding: '12px 16px', defaultPadding: '8px 12px' },
-    List: { itemPadding: '8px 12px', itemPaddingSM: '6px 10px' },
-    Steps: { titleLineHeight: 22, iconSize: 26, iconFontSize: 13, descriptionMaxWidth: 220 },
+    Alert: {
+      withDescriptionPadding: '12px 16px',
+      defaultPadding: '9px 14px',
+      borderRadiusLG: 8,
+    },
+    List: {
+      itemPadding: '10px 14px',
+      itemPaddingSM: '7px 10px',
+    },
+    Steps: {
+      titleLineHeight: 22,
+      iconSize: 28,
+      iconFontSize: 13,
+      descriptionMaxWidth: 220,
+    },
     Breadcrumb: {
-      itemColor: c.textSecondary,
+      itemColor: c.textTertiary,
+      linkColor: c.textSecondary,
+      linkHoverColor: primary,
       lastItemColor: c.text,
-      separatorMargin: 6,
+      separatorColor: c.textQuaternary,
+      separatorMargin: 8,
     },
     Button: {
       paddingInline: 14,
       defaultShadow: 'none',
       primaryShadow: 'none',
       dangerShadow: 'none',
-      fontWeight: 400,
+      fontWeight: 500,
+      defaultBg: c.bgContainer,
+      defaultBorderColor: c.border,
     },
     Input: {
-      paddingBlock: 4,
-      activeShadow: isDark ? '0 0 0 2px rgba(78,144,222,.20)' : '0 0 0 2px rgba(47,111,181,.14)',
+      paddingBlock: 5,
+      activeBorderColor: primary,
+      hoverBorderColor: primary,
+      activeShadow: isDark
+        ? '0 0 0 2px rgba(76, 141, 255, 0.22)'
+        : '0 0 0 2px rgba(29, 99, 220, 0.14)',
     },
-    Select: { optionSelectedBg: isDark ? '#1B2836' : blue[1] },
-    DatePicker: { cellActiveWithRangeBg: isDark ? '#1B2836' : blue[1] },
+    Select: {
+      optionSelectedBg: c.primaryBg,
+      optionSelectedColor: primary,
+      optionActiveBg: c.bgHover,
+    },
+    DatePicker: {
+      cellActiveWithRangeBg: c.primaryBg,
+      activeBorderColor: primary,
+      hoverBorderColor: primary,
+    },
+    Tooltip: {
+      borderRadius: 6,
+    },
   }
 }

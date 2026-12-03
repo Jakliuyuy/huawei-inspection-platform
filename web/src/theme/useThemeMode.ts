@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
-import type { ResolvedMode, ThemeMode } from './tokens'
+
 import { dark, light } from './palette'
+import type { ResolvedMode, ThemeMode } from './tokens'
 
 export const THEME_STORAGE_KEY = 'inspection.theme'
 
@@ -35,7 +36,6 @@ export function useThemeMode() {
   useEffect(() => {
     const root = document.documentElement
     root.dataset.theme = resolved
-    // 让原生滚动条与表单控件跟随
     root.style.colorScheme = resolved
     root.style.backgroundColor = resolved === 'dark' ? dark.bgLayout : light.bgLayout
   }, [resolved])

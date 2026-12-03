@@ -5,13 +5,14 @@ import { useMemo } from 'react'
 
 import { ThemeBridge } from './ThemeBridge'
 import { buildComponents } from './components'
-import { darkToken, lightToken } from './tokens'
 import { ThemeContext } from './ThemeContext'
+import { darkToken, lightToken } from './tokens'
 import { useThemeMode } from './useThemeMode'
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const { mode, resolved, setMode } = useThemeMode()
   const value = useMemo(() => ({ mode, resolved, setMode }), [mode, resolved, setMode])
+  const components = useMemo(() => buildComponents(resolved), [resolved])
 
   return (
     <ThemeContext.Provider value={value}>
@@ -20,11 +21,12 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
         theme={{
           algorithm: resolved === 'dark' ? theme.darkAlgorithm : theme.defaultAlgorithm,
           token: resolved === 'dark' ? darkToken : lightToken,
-          components: buildComponents(resolved),
+          components,
           cssVar: {},
           hashed: true,
         }}
         card={{ variant: 'outlined' }}
+        tag={{ variant: 'filled' }}
       >
         <ThemeBridge />
         <AntApp>{children}</AntApp>

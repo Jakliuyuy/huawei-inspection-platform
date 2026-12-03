@@ -1,20 +1,88 @@
-/* 全局样式仅限于 reset 之外的少数几项。上限 60 行 ——
-   组件外观走 theme/components.ts 的 token，自定义容器走 *.module.css。 */
+/* 全局样式仅承载四层表面首屏回退变量、盒模型重置、细滚动条与减少动效降级。
+   组件外观走 theme/components.ts，业务布局走各模块 *.module.css。 */
 
+/* stylelint-disable color-no-hex -- 首屏未水合阶段的 CSS 变量回退基准值 */
 :root {
   color-scheme: light;
-  --app-bg-layout: #f1f3f7;
+  --app-bg-layout: #eef2f7;
+  --app-bg-chrome: #ffffff;
   --app-bg-container: #ffffff;
-  --app-text: #1b2430;
-  --app-border: #d7dde6;
+  --app-bg-subtle: #f5f8fc;
+  --app-fill-tertiary: #f5f8fc;
+  --app-bg-hover: #edf3fa;
+  --app-bg-elevated: #ffffff;
+  --app-border: #d8e1ec;
+  --app-border-2: #e7edf5;
+  --app-border-highlight: #c7d4e4;
+  --app-text: #0f172a;
+  --app-text-2: #475569;
+  --app-text-3: #64748b;
+  --app-text-4: #94a3b8;
+  --app-primary: #1d63dc;
+  --app-primary-hover: #174fb3;
+  --app-primary-bg: #eff6ff;
+  --app-primary-border: #bfdbfe;
+  --app-accent-cyan: #0891b2;
+  --app-accent-cyan-bg: #ecfeff;
+  --app-accent-cyan-border: #a5f3fc;
+  --app-violet: #6d28d9;
+  --app-violet-bg: #f5f3ff;
+  --app-violet-border: #ddd6fe;
+  --app-success: #15803d;
+  --app-success-bg: #ecfdf5;
+  --app-warning: #b45309;
+  --app-warning-bg: #fffbeb;
+  --app-error: #dc2626;
+  --app-error-bg: #fef2f2;
+  --app-hero-bg: #09192c;
+  --app-hero-text: #f1f6fd;
+  --app-hero-muted: #9cb2cc;
+  --app-hero-cyan: #38bdf8;
 }
 
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --app-bg-layout: #0f1318;
-  --app-bg-container: #171c23;
-  --app-text: #e3e8ef;
-  --app-border: #2c343e;
+  --app-bg-layout: #0b0f15;
+  --app-bg-chrome: #10161f;
+  --app-bg-container: #141b24;
+  --app-bg-subtle: #0e141c;
+  --app-fill-tertiary: #0e141c;
+  --app-bg-hover: #19222e;
+  --app-bg-elevated: #1b2430;
+  --app-border: #253041;
+  --app-border-2: #1c2533;
+  --app-border-highlight: #2e3b4e;
+  --app-text: #e6edf7;
+  --app-text-2: #94a3b8;
+  --app-text-3: #64748b;
+  --app-text-4: #475569;
+  --app-primary: #4c8dff;
+  --app-primary-hover: #6ea3ff;
+  --app-primary-bg: #13233d;
+  --app-primary-border: #1e3a68;
+  --app-accent-cyan: #22d3ee;
+  --app-accent-cyan-bg: #0d2830;
+  --app-accent-cyan-border: #154e5e;
+  --app-violet: #a78bfa;
+  --app-violet-bg: #1e1638;
+  --app-violet-border: #3b2a6e;
+  --app-success: #34d399;
+  --app-success-bg: #0e291e;
+  --app-warning: #fbbf24;
+  --app-warning-bg: #2b1f0e;
+  --app-error: #f87171;
+  --app-error-bg: #2d1416;
+  --app-hero-bg: #070c12;
+  --app-hero-text: #e6edf7;
+  --app-hero-muted: #8ca2be;
+  --app-hero-cyan: #22d3ee;
+}
+/* stylelint-enable color-no-hex */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
 }
 
 /* stylelint-disable-next-line selector-max-specificity -- SPA 根节点必须按 id 选中 */
@@ -26,34 +94,38 @@ body {
   margin: 0;
   background: var(--app-bg-layout);
   color: var(--app-text);
-
-  /* 表格里的数字要能按位对齐 */
   font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 ::selection {
-  background: var(--app-primary, #2f6fb5);
-  color: #fff;
+  background: var(--app-primary);
+  color: rgb(255 255 255);
 }
 
 *::-webkit-scrollbar {
-  width: 10px;
-  height: 10px;
+  width: 8px;
+  height: 8px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
 }
 
 *::-webkit-scrollbar-thumb {
   background: var(--app-border);
   border: 2px solid transparent;
   background-clip: content-box;
-  border-radius: 6px;
+  border-radius: 999px;
 }
 
 *::-webkit-scrollbar-thumb:hover {
-  background: var(--app-text-4, #aeb7c4);
+  background: var(--app-text-4);
   background-clip: content-box;
 }
 
-/* 尊重系统的"减少动效"偏好；这里必须用 !important 才能压过组件库的内联动画 */
+/* 尊重系统的"减少动效"偏好；必须用 !important 覆盖组件库内联动画 */
 /* stylelint-disable declaration-no-important */
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -62,6 +134,7 @@ body {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }
 /* stylelint-enable declaration-no-important */

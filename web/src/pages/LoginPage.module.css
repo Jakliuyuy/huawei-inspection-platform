@@ -1,3 +1,4 @@
+/* stylelint-disable color-no-hex -- Stage 2 fe-shell-auth 重写时移除 */
 .shell {
   display: grid;
   grid-template-columns: 58fr 42fr;
@@ -139,3 +140,4 @@
     padding: 24px 16px;
   }
 }
+/* stylelint-enable color-no-hex */

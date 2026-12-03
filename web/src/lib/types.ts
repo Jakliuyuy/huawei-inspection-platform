@@ -9,7 +9,17 @@ export type User = {
 
 export type Announcement = { content: string }
 
-export type JobFile = { name: string; download_url: string }
+export type HealthResponse = {
+  status: string
+  time?: string
+}
+
+export type JobFile = {
+  name: string
+  download_url: string
+  size_bytes?: number | null
+  size?: string | null
+}
 
 export type EmailSuggestion = { name: string; recipients: string[] }
 
@@ -18,6 +28,37 @@ export type JobTimeline = {
   title: string
   description: string
   active: boolean
+}
+
+export type AuditDeviceStatus = 'matched' | 'failed' | 'error'
+
+export type AuditDeviceItem = {
+  index: number
+  ok: boolean
+  status: AuditDeviceStatus
+  ip: string
+  host: string
+  template_host: string
+  log_file: string
+  via: string
+  raw: string
+}
+
+export type SystemAuditGroup = {
+  system_key: string
+  display_name: string
+  matched_count: number
+  failed_count: number
+  items: AuditDeviceItem[]
+}
+
+export type LockedSystemVersion = {
+  batch_id: string
+  version_id: number
+  version: number
+  system_key: string
+  display_name: string
+  recipients: string[]
 }
 
 export type Job = {
@@ -34,6 +75,8 @@ export type Job = {
   report_date: string | null
   /** 空数组表示全部系统 */
   selected_systems: string[]
+  /** 后端映射好的已选系统中文显示名 */
+  selected_system_names?: string[]
   log_batch_id: string | null
   locked_versions: LockedSystemVersion[]
   error_message: string | null
@@ -41,15 +84,8 @@ export type Job = {
   bundle_download_url: string | null
   generated_files: JobFile[]
   timeline: JobTimeline[]
-}
-
-export type LockedSystemVersion = {
-  batch_id: string
-  version_id: number
-  version: number
-  system_key: string
-  display_name: string
-  recipients: string[]
+  /** 详情接口返回逐系统设备匹配审计结构化数据；列表接口为 null 或省略 */
+  audit_summary?: SystemAuditGroup[] | null
 }
 
 export type InspectionSystem = {
@@ -62,8 +98,21 @@ export type InspectionSystem = {
   validation_json: string | null
 }
 
-export type InspectionCommand = { command: string; timeout_seconds: number; result_cell: unknown }
-export type InspectionDevice = { order: number; name: string; ip: string; driver: 'huawei_vrp' | 'generic_show'; commands: InspectionCommand[]; table_index?: number }
+export type InspectionCommand = {
+  command: string
+  timeout_seconds: number
+  result_cell: unknown
+}
+
+export type InspectionDevice = {
+  order: number
+  name: string
+  ip: string
+  driver: 'huawei_vrp' | 'generic_show'
+  commands: InspectionCommand[]
+  table_index?: number
+}
+
 export type InspectionVersion = {
   id: number
   system_id: number
@@ -72,7 +121,15 @@ export type InspectionVersion = {
   version: number
   status: 'draft' | 'built' | 'validating' | 'validated' | 'published' | 'retired'
   source_mode: string
-  config: { system_key: string; display_name: string; template: string; devices: InspectionDevice[]; non_command_rules: unknown[] }
+  config: {
+    system_key: string
+    display_name: string
+    template: string
+    devices: InspectionDevice[]
+    non_command_rules: unknown[]
+    is_english_name?: boolean
+    monthly?: boolean
+  }
   recipients: string[]
   template_sha256: string | null
   vbs_sha256: string | null
@@ -82,14 +139,32 @@ export type InspectionVersion = {
   updated_at: string
 }
 
-export type AvailableInspectionSystem = { id: number; system_key: string; display_name: string; version_id: number; version: number }
+export type AvailableInspectionSystem = {
+  id: number
+  system_key: string
+  display_name: string
+  version_id: number
+  version: number
+}
+
+export type LogBatchDeviceValidation = {
+  name: string
+  expected_commands: number
+  actual_commands: number
+  complete: boolean
+}
+
 export type LogBatch = {
   id: string
   status: 'collecting' | 'invalid' | 'validated'
   system_version_id: number | null
   system_key: string
   version: number | null
-  validation: { valid?: boolean; issues?: string[]; devices?: { name: string; expected_commands: number; actual_commands: number; complete: boolean }[] }
+  validation: {
+    valid?: boolean
+    issues?: string[]
+    devices?: LogBatchDeviceValidation[]
+  }
   created_at: string
   updated_at: string
 }
@@ -101,6 +176,8 @@ export type SystemInfo = {
   host_count: number
   /** 含 {date} 占位符，由前端替换；命名规则的真相在后端 */
   output_name_template: string
+  monthly?: boolean
+  unconfigured_hosts?: boolean
 }
 
 export type SystemStat = {
@@ -111,6 +188,9 @@ export type SystemStat = {
   missing: number
   has_logs: boolean
   output_name_template: string
+  monthly?: boolean
+  missing_hosts?: string[]
+  unconfigured_hosts?: boolean
 }
 
 export type UploadPreview = {
@@ -153,6 +233,7 @@ export type AuditPage = {
   page_size: number
   total: number
   total_pages: number
+  actions?: string[]
 }
 
 export type ReportDate = { report_date: string; count: number }
@@ -167,4 +248,34 @@ export type ReportFile = {
   size: string
   modified_at: string
   download_url: string
+}
+
+export type SystemConfigHost = {
+  index: number | string
+  name: string
+}
+
+export type SystemConfigItem = {
+  key: string
+  display_name: string
+  monthly: boolean
+  is_english_name: boolean
+  dir_aliases: string[]
+  template: string
+  template_exists: boolean
+  template_size: string | null
+  output_name_template: string
+  host_count: number
+  unconfigured_hosts: boolean
+  hosts: SystemConfigHost[]
+  host_names: string[]
+  recipients: string[]
+}
+
+export type SystemConfigsResponse = {
+  smtp_configured: boolean
+  total_systems: number
+  templates_ready: number
+  total_hosts: number
+  systems: SystemConfigItem[]
 }

@@ -1,8 +1,7 @@
 /**
  * 浏览器端文件与目录处理。
  *
- * ⚠️ DO NOT SIMPLIFY —— 这五个函数是从原 NewTaskPage 原样搬过来的，
- * 每一处怪异写法都对应一个真实的浏览器行为：
+ * ⚠️ DO NOT SIMPLIFY —— 前五个函数对应真实的浏览器文件 API 怪癖：
  *
  * - readDirectory 必须循环调用 readEntries 直到返回空批次：Chrome 每批
  *   最多给 100 项，只调一次会静默丢掉超出的文件。
@@ -25,12 +24,20 @@ export function withRelativePath(file: File, relativePath: string): File {
   return file
 }
 
+export function displayPath(file: File): string {
+  return (file as FileWithPath).webkitRelativePath || file.name
+}
+
+export function getFileKey(file: File): string {
+  const path = displayPath(file)
+  return `${path}::${file.size}::${file.lastModified}`
+}
+
 export function dedupeFiles(files: File[]): File[] {
   const seen = new Set<string>()
   const result: File[] = []
   for (const file of files) {
-    const path = (file as FileWithPath).webkitRelativePath || file.name
-    const key = `${path}::${file.size}::${file.lastModified}`
+    const key = getFileKey(file)
     if (seen.has(key)) continue
     seen.add(key)
     result.push(file)
@@ -90,7 +97,7 @@ export async function filesFromDrop(dataTransfer: DataTransfer, mode: UploadMode
 }
 
 export function toUploadPart(file: File): { blob: Blob; filename: string } {
-  const rawName = (file as FileWithPath).webkitRelativePath || file.name
+  const rawName = displayPath(file)
   const filename = rawName.replace(/^\/+/, '')
   if (!filename) throw new Error('文件缺少名称')
   // 重新包成原生 Blob，确保 FormData 拿到的是干净对象
@@ -108,6 +115,73 @@ export function buildUploadForm(files: File[]): FormData {
   return form
 }
 
-export function displayPath(file: File): string {
-  return (file as FileWithPath).webkitRelativePath || file.name
+// ---------------------------------------------------------------- 待传文件统计与分组纯函数
+
+export function sumFileBytes(files: readonly File[]): number {
+  let total = 0
+  for (const file of files) {
+    total += file.size
+  }
+  return total
+}
+
+export type StagedFileEntry = {
+  key: string
+  file: File
+  relativePath: string
+  subPath: string
+  fileName: string
+}
+
+export type StagedFileGroup = {
+  groupKey: string
+  label: string
+  isRoot: boolean
+  fileCount: number
+  totalBytes: number
+  files: StagedFileEntry[]
+}
+
+const ROOT_GROUP_KEY = '__root__'
+
+/** 按顶层目录（或散落根目录）聚合待上传文件，供 Staging Manifest 折叠树渲染 */
+export function groupFilesByTopDir(files: readonly File[]): StagedFileGroup[] {
+  const map = new Map<string, StagedFileGroup>()
+
+  for (const file of files) {
+    const rel = displayPath(file).replace(/\\/g, '/').replace(/^\/+/, '')
+    const segments = rel.split('/').filter(Boolean)
+    const isRoot = segments.length <= 1
+    const groupKey = isRoot ? ROOT_GROUP_KEY : segments[0]
+    const label = isRoot ? '根目录直接文件' : segments[0]
+    const subPath = isRoot ? rel : segments.slice(1).join('/')
+
+    let group = map.get(groupKey)
+    if (!group) {
+      group = {
+        groupKey,
+        label,
+        isRoot,
+        fileCount: 0,
+        totalBytes: 0,
+        files: [],
+      }
+      map.set(groupKey, group)
+    }
+
+    group.fileCount += 1
+    group.totalBytes += file.size
+    group.files.push({
+      key: getFileKey(file),
+      file,
+      relativePath: rel,
+      subPath,
+      fileName: file.name,
+    })
+  }
+
+  return Array.from(map.values()).sort((a, b) => {
+    if (a.isRoot !== b.isRoot) return a.isRoot ? 1 : -1
+    return a.label.localeCompare(b.label, 'zh-CN')
+  })
 }

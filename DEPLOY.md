@@ -96,8 +96,10 @@ docker compose -f docker-compose.yml -f docker-compose.override-templates.yml up
 - `data/runtime/app.db`：SQLite 数据库
 - `data/uploads/`：上传的原始日志和处理中间文件
 - `data/reports/`：生成的 Word 报告和打包结果
-- `assets/templates/`：Word 模板
-- `config/report.json`：报告配置
+- `data/inspection-systems/`：动态巡检系统的模板快照与生成的 VBS 脚本产物
+- `data/log-batches/`：动态巡检严格模式上传的采集日志批次
+- `assets/templates/`：内置系统 Word 模板
+- `config/report.json`：内置系统与收件人白名单配置
 - `storage/backups/`：备份文件
 
 运行期数据和备份不进入镜像。
@@ -170,82 +172,98 @@ curl http://127.0.0.1:8080/api/health
 - 默认管理员账号密码来自 `.env`
 - 首次登录后建议立即修改管理员密码，并创建正式用户
 
-## 10. 生产 VPS 版本切换与回滚
+## 10. 生产 VPS 平滑发布、28080 隔离预演与秒级一键回退
 
-生产机使用独立发布目录，不在正在运行的源码目录执行 `git reset --hard`。下面变量仅作示例，执行前必须替换 `COMMIT`：
+> **注意**：宿主机 `127.0.0.1:18080` 已被其他监控容器占用，隔离数据库预演统一使用空闲端口 **`127.0.0.1:28080:8080`**，且预演容器严禁挂载生产数据卷。
+
+### 10.1 构建前锁定原镜像回退锚点
+
+保留现网稳定镜像标签 `huawei-inspection-backend:85c2f25` 不动，并额外打上防覆盖永久回退标签：
 
 ```bash
-export COMMIT=<github-commit>
-export RELEASE=/opt/docker/huawei-releases/$COMMIT
-export DATA_HOST_PATH=/opt/docker/huawei/data
-export BACKUP=/opt/docker/huawei-backups/$(date +%Y%m%d-%H%M%S)
+docker image tag huawei-inspection-backend:85c2f25 huawei-inspection-backend:rollback-85c2f25
 ```
 
-先完成不影响生产流量的构建和归档：
+### 10.2 独立 Git SHA 构建与 28080 隔离数据库预演（零流量影响）
 
 ```bash
-install -d -m 0750 "$RELEASE" "$BACKUP"
-git clone --no-local <github-repository-url> "$RELEASE"
-git -C "$RELEASE" checkout --detach "$COMMIT"
-git -C /opt/docker/huawei diff --binary > "$BACKUP/server-source.diff" || true
-tar --xattrs --acls -cpf "$BACKUP/server-untracked-and-config.tar" \
-  /opt/docker/huawei/.env /opt/docker/huawei/config /opt/docker/huawei/assets 2>/dev/null || true
-cd "$RELEASE"
-docker buildx build --platform linux/arm64 -t "huawei-inspection-backend:$COMMIT" --load .
-```
+NEW_SHA=$(git -C /opt/docker/huawei rev-parse --short=7 HEAD)
+BACKUP_DIR="/opt/docker/huawei-backups/$(date +%Y%m%d-%H%M%S)-before-${NEW_SHA}"
+install -d -m 0700 "$BACKUP_DIR" "$BACKUP_DIR/rehearsal/runtime"
 
-用数据库副本在 `127.0.0.1:18080` 预演启动迁移。预演目录不得挂载生产数据卷：
+docker build -t "huawei-inspection-backend:${NEW_SHA}" /opt/docker/huawei
 
-```bash
-install -d -m 0750 "$BACKUP/rehearsal/runtime"
-python3 - "$DATA_HOST_PATH/runtime/app.db" "$BACKUP/rehearsal/runtime/app.db" <<'PY'
+# 使用 sqlite3.backup() 复制线上库到隔离预演目录，在 127.0.0.1:28080 预演迁移与健康检查
+python3 - "/opt/docker/huawei/data/runtime/app.db" "$BACKUP_DIR/rehearsal/runtime/app.db" <<'PY'
 import sqlite3, sys
 source = sqlite3.connect(f"file:{sys.argv[1]}?mode=ro", uri=True)
 target = sqlite3.connect(sys.argv[2])
 source.backup(target)
 target.close(); source.close()
 PY
+chown -R opc:opc "$BACKUP_DIR/rehearsal"
+
 docker run --rm -d --name huawei-inspection-rehearsal \
   --env-file /opt/docker/huawei/.env -e DATA_ROOT=/app/data \
-  -v "$BACKUP/rehearsal:/app/data" -p 127.0.0.1:18080:8080 \
-  "huawei-inspection-backend:$COMMIT"
-curl --fail --retry 20 --retry-delay 1 http://127.0.0.1:18080/api/health
-docker rm -f huawei-inspection-rehearsal
+  -v "$BACKUP_DIR/rehearsal:/app/data" -p 127.0.0.1:28080:8080 \
+  "huawei-inspection-backend:${NEW_SHA}"
+curl -fsS --retry 20 --retry-delay 1 http://127.0.0.1:28080/api/health
+docker rm -f huawei-inspection-rehearsal && rm -rf "$BACKUP_DIR/rehearsal"
 ```
 
-维护窗口内执行一致性备份与切换：
+### 10.3 停机一致性快照与 `.env` `APP_IMAGE` 秒级切换（中断 < 3s）
+
+由于历史容器可能归属不同的 Compose Project，切换时先显式停删 `huawei-inspection-app`（不影响底层镜像与挂载数据），再统一由固定项目名 `-p huawei` 接管：
 
 ```bash
-OLD_IMAGE=$(docker inspect huawei-inspection-app --format '{{.Config.Image}}')
-ROLLBACK_TAG="huawei-inspection-backend:rollback-$(date +%Y%m%d-%H%M%S)"
-docker image tag "$OLD_IMAGE" "$ROLLBACK_TAG"
-cd /opt/docker/huawei
-docker compose stop app
-python3 - "$DATA_HOST_PATH/runtime/app.db" "$BACKUP/app.db" <<'PY'
+docker stop huawei-inspection-app && docker rm huawei-inspection-app
+
+python3 - "/opt/docker/huawei/data/runtime/app.db" "$BACKUP_DIR/app.db" <<'PY'
 import sqlite3, sys
 source = sqlite3.connect(sys.argv[1])
 target = sqlite3.connect(sys.argv[2])
 source.backup(target)
 target.close(); source.close()
 PY
-tar --xattrs --acls --numeric-owner -cpf "$BACKUP/data.tar" -C /opt/docker/huawei data
-cd "$RELEASE"
-APP_IMAGE="huawei-inspection-backend:$COMMIT" DATA_HOST_PATH="$DATA_HOST_PATH" \
-  docker compose --env-file /opt/docker/huawei/.env up -d --no-build
-curl --fail --retry 30 --retry-delay 1 http://127.0.0.1:8080/api/health
-```
+chown opc:opc "$BACKUP_DIR/app.db"
+ln -sfn "$BACKUP_DIR/app.db" /opt/docker/huawei-backups/latest-before-upgrade.db
+cp -a /opt/docker/huawei/.env "$BACKUP_DIR/.env.bak"
 
-切换后必须人工验证登录、历史任务、历史报告下载、严格日志批次、新建任务和巡检系统管理页。两个遗留 `root:root` 任务目录应按实际路径逐个确认后再执行 `chown -R`，禁止对整个数据卷盲目改属主。
-
-失败回滚时，先停新容器，再恢复维护窗口数据库副本并使用已记录的旧镜像；不要删除失败现场：
-
-```bash
-cd "$RELEASE"
-docker compose down
-cp --preserve=all "$BACKUP/app.db" "$DATA_HOST_PATH/runtime/app.db"
 cd /opt/docker/huawei
-APP_IMAGE="$ROLLBACK_TAG" DATA_HOST_PATH="$DATA_HOST_PATH" docker compose up -d --no-build
-curl --fail --retry 30 --retry-delay 1 http://127.0.0.1:8080/api/health
+sed -i '/^APP_IMAGE=/d' .env && echo "APP_IMAGE=huawei-inspection-backend:${NEW_SHA}" >> .env
+docker compose -p huawei up -d --no-build
+curl -fsS --retry 30 --retry-delay 1 http://127.0.0.1:8080/api/health
 ```
 
-新迁移只新增表和旧任务可忽略的列，但回滚仍恢复数据库副本，以覆盖维护窗口内启动失败或误操作造成的任何变化。旧镜像、数据库备份和 `data.tar` 未经人工确认不得清理。
+切换后建议验证登录、工作台任务筛选、任务诊断详情（含历史任务审计回退）、报告下载、动态日志批次与系统配置全景页。
+
+### 10.4 秒级一键回退指南（`scripts/rollback.sh`）
+
+数据库仅追加可空列（如 `jobs.audit_summary`），前后端均封装于同一镜像内，切换容器即实现前后端原子回退：
+
+1. **默认秒级无损热切（推荐，完整保留升级期间新产生的任务与报告）**：
+
+   ```bash
+   /opt/docker/huawei/scripts/rollback.sh
+   ```
+
+   脚本会自动校验 `huawei-inspection-backend:85c2f25`（缺失时回落 `rollback-85c2f25`），原子写回 `.env` 的 `APP_IMAGE`、拉起原镜像容器并轮询 `http://127.0.0.1:8080/api/health` 确认绿灯。
+
+2. **连同升级前数据库快照一并恢复（自动保留回退前 `app.db.before-rollback-*` 现场）**：
+
+   ```bash
+   # 默认恢复 /opt/docker/huawei-backups/latest-before-upgrade.db
+   /opt/docker/huawei/scripts/rollback.sh --restore-db
+
+   # 或指定任意备份快照路径
+   /opt/docker/huawei/scripts/rollback.sh --restore-db /opt/docker/huawei-backups/<timestamp>/app.db
+   ```
+
+3. **两行手动极简应急回退命令**：
+
+   ```bash
+   cd /opt/docker/huawei && sed -i '/^APP_IMAGE=/d' .env && echo 'APP_IMAGE=huawei-inspection-backend:85c2f25' >> .env
+   docker rm -f huawei-inspection-app 2>/dev/null || true && docker compose -p huawei up -d --no-build && curl -fsS --retry 15 --retry-delay 1 http://127.0.0.1:8080/api/health
+   ```
+
+旧镜像、数据库备份快照与回退前现场文件未经人工确认不得清理。

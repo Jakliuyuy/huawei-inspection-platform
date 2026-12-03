@@ -7,30 +7,29 @@ from typing import Any
 
 from fastapi import HTTPException
 
-from backend.config import LOCAL_TZ, now_local
-from backend.db import db_connect
+from backend.config import LOCAL_TZ, config, now_local
+from backend.db import db_connect, db_session
+from backend.persistence import VALID_JOB_STATUS_FILTERS
 from backend.persistence import list_jobs_page as list_jobs_page_impl
 from backend.reports import list_report_date_stats as list_report_date_stats_impl
 from backend.reports import list_report_files_for_user as list_report_files_for_user_impl
 from backend.reports import list_report_user_stats as list_report_user_stats_impl
 from backend.reports import rebuild_report_file_index as rebuild_report_file_index_impl
+from core.report_service import load_config
 
 
 def announcement_text() -> str:
-    conn = db_connect()
-    row = conn.execute("SELECT content FROM announcements WHERE id = 1").fetchone()
-    conn.close()
+    with db_session() as conn:
+        row = conn.execute("SELECT content FROM announcements WHERE id = 1").fetchone()
     return row["content"] if row else ""
 
 
 def get_job(job_id: str) -> sqlite3.Row | None:
-    conn = db_connect()
-    row = conn.execute(
-        "SELECT jobs.*, users.username FROM jobs JOIN users ON users.id = jobs.user_id WHERE jobs.id = ?",
-        (job_id,),
-    ).fetchone()
-    conn.close()
-    return row
+    with db_session() as conn:
+        return conn.execute(
+            "SELECT jobs.*, users.username FROM jobs JOIN users ON users.id = jobs.user_id WHERE jobs.id = ?",
+            (job_id,),
+        ).fetchone()
 
 
 def ensure_job_access(job: sqlite3.Row | None, user: sqlite3.Row) -> sqlite3.Row:
@@ -59,8 +58,40 @@ def generate_job_id(conn: sqlite3.Connection) -> str:
     return f"{date_prefix}-{sequence:03d}"
 
 
-def list_jobs_page(user: sqlite3.Row, page: int, page_size: int) -> tuple[list[sqlite3.Row], int, dict[str, int]]:
-    return list_jobs_page_impl(db_connect=db_connect, user=user, page=page, page_size=page_size)
+def list_jobs_page(
+    user: sqlite3.Row,
+    page: int,
+    page_size: int,
+    *,
+    status: str | None = None,
+    q: str | None = None,
+    configs: dict[str, Any] | None = None,
+) -> tuple[list[sqlite3.Row], int, dict[str, int]]:
+    status_norm = (status or "").strip().lower()
+    if status_norm not in VALID_JOB_STATUS_FILTERS:
+        raise HTTPException(status_code=400, detail=f"不支持的任务状态筛选值: {status}")
+
+    matched_system_keys: list[str] = []
+    keyword = (q or "").strip()
+    if keyword:
+        effective_configs = configs if configs is not None else load_config(config.config_path)
+        lowered = keyword.lower()
+        for sys_key, info in effective_configs.items():
+            if not isinstance(info, dict):
+                continue
+            display_name = str(info.get("display_name", ""))
+            if lowered in display_name.lower() or lowered in sys_key.lower():
+                matched_system_keys.append(sys_key)
+
+    return list_jobs_page_impl(
+        db_connect=db_connect,
+        user=user,
+        page=page,
+        page_size=page_size,
+        status=status_norm,
+        q=keyword,
+        matched_system_keys=matched_system_keys,
+    )
 
 
 def rebuild_report_file_index() -> None:

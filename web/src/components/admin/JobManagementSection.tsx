@@ -1,9 +1,25 @@
-import { Button, Card, Space, Table } from 'antd'
+import {
+  AppstoreOutlined,
+  CheckCircleOutlined,
+  CloseCircleOutlined,
+  DeleteOutlined,
+  DownloadOutlined,
+  EyeOutlined,
+  ReloadOutlined,
+  SearchOutlined,
+  SyncOutlined,
+} from '@ant-design/icons'
+import { Button, Input, Popconfirm, Segmented, Space, Table, Tag, Tooltip } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
+import { useEffect, useEffectEvent, useState } from 'react'
+import { Link } from 'react-router-dom'
 
-import { MonoText, StatusTag, TimeText } from '../common'
-import { canDeleteJob } from '../../lib/job'
-import type { Job } from '../../lib/types'
+import { BentoStatCard, EmptyState, MonoText, StatusTag, TimeText } from '../common'
+import type { LoadJobsParams } from '../../hooks/useAdminPageData'
+import { formatDuration } from '../../lib/format'
+import { canDeleteJob, resolveJobSystemLabels } from '../../lib/job'
+import type { Job, JobStats } from '../../lib/types'
+import styles from './admin.module.css'
 
 export function JobManagementSection({
   jobs,
@@ -11,71 +27,290 @@ export function JobManagementSection({
   page,
   total,
   stats,
-  onPageChange,
+  statusFilter,
+  query,
+  onFilterChange,
   onDeleteJob,
 }: {
   jobs: Job[]
   loading: boolean
   page: number
   total: number
-  stats: { total: number; active: number; completed: number; failed: number }
-  onPageChange: (page: number) => void
+  stats: JobStats
+  statusFilter: string
+  query: string
+  onFilterChange: (next: LoadJobsParams) => void | Promise<void>
   onDeleteJob: (jobId: string) => void | Promise<void>
 }) {
+  const [searchDraft, setSearchDraft] = useState(query)
+
+  const emitDebouncedQuery = useEffectEvent((nextQuery: string) => {
+    if (nextQuery !== query) {
+      void onFilterChange({ page: 1, q: nextQuery })
+    }
+  })
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      emitDebouncedQuery(searchDraft)
+    }, 300)
+    return () => window.clearTimeout(timer)
+  }, [searchDraft])
+
+  const toggleStatusCard = (target: string) => {
+    const next = statusFilter === target && target !== 'all' ? 'all' : target
+    void onFilterChange({ page: 1, status: next })
+  }
+
+  const successRate =
+    stats.total > 0 ? Math.round((stats.completed / stats.total) * 100) : 0
+
   const columns: ColumnsType<Job> = [
-    { title: '任务 ID', dataIndex: 'id', width: 190, render: (v: string) => <MonoText>{v}</MonoText> },
-    { title: '提交人', dataIndex: 'username', width: 120 },
     {
-      title: '状态',
-      width: 100,
-      render: (_, record) => <StatusTag status={record.status} label={record.status_label} />,
+      title: '任务 ID 与报告期',
+      dataIndex: 'id',
+      width: 200,
+      render: (id: string, record) => (
+        <div className={styles.jobCellStack}>
+          <Link to={`/tasks/${id}`} className={styles.taskLink}>
+            <span>{id}</span>
+          </Link>
+          {record.report_date && (
+            <span className={styles.monoMeta}>报告期 {record.report_date}</span>
+          )}
+        </div>
+      ),
     },
-    { title: '创建时间', width: 165, render: (_, record) => <TimeText value={record.created_at} /> },
-    { title: '完成时间', width: 165, render: (_, record) => <TimeText value={record.finished_at} /> },
+    {
+      title: '巡检系统范围',
+      key: 'scope',
+      width: 280,
+      render: (_, record) => {
+        const labels = resolveJobSystemLabels(record)
+        const isLocked = record.locked_versions.length > 0
+        const visible = labels.slice(0, 2)
+        const hiddenCount = labels.length - visible.length
+        return (
+          <div className={styles.pillRow}>
+            {visible.map((label) => (
+              <Tag
+                key={label}
+                variant="filled"
+                color={isLocked ? 'cyan' : 'default'}
+              >
+                {label}
+              </Tag>
+            ))}
+            {hiddenCount > 0 && (
+              <Tooltip title={labels.join('、')}>
+                <Tag variant="filled" color="blue">
+                  +{hiddenCount} 个系统
+                </Tag>
+              </Tooltip>
+            )}
+          </div>
+        )
+      },
+    },
+    {
+      title: '提交人',
+      dataIndex: 'username',
+      width: 130,
+      render: (username: string) => (
+        <span className={styles.userRowLabel}>
+          <span className={`${styles.avatarBadge} ${styles.avatarBadgeNeutral}`}>
+            {(username || '?').slice(0, 1).toUpperCase()}
+          </span>
+          <span>{username}</span>
+        </span>
+      ),
+    },
+    {
+      title: '状态与耗时',
+      width: 150,
+      render: (_, record) => (
+        <div className={styles.jobCellStack}>
+          <div>
+            <StatusTag status={record.status} label={record.status_label} />
+          </div>
+          <span className={styles.monoMeta}>
+            耗时 {formatDuration(record.started_at, record.finished_at)}
+          </span>
+        </div>
+      ),
+    },
+    {
+      title: '产出报告',
+      width: 105,
+      render: (_, record) => (
+        <span className={styles.countPill}>{record.generated_files.length} 份</span>
+      ),
+    },
+    {
+      title: '创建时间',
+      width: 170,
+      render: (_, record) => <TimeText value={record.created_at} />,
+    },
     {
       title: '操作',
-      render: (_, record) => (
-        <Space size={2}>
-          {record.bundle_available && record.bundle_download_url && (
-            <Button type="link" size="small" href={record.bundle_download_url}>
-              下载
-            </Button>
-          )}
-          <Button
-            type="link"
-            size="small"
-            danger
-            disabled={!canDeleteJob(record)}
-            onClick={() => void onDeleteJob(record.id)}
-          >
-            删除
-          </Button>
-        </Space>
-      ),
+      width: 185,
+      render: (_, record) => {
+        const deletable = canDeleteJob(record)
+        return (
+          <Space size={4}>
+            <Link to={`/tasks/${record.id}`}>
+              <Button type="link" size="small" icon={<EyeOutlined />}>
+                详情
+              </Button>
+            </Link>
+            {record.bundle_available && record.bundle_download_url && (
+              <Button
+                type="link"
+                size="small"
+                icon={<DownloadOutlined />}
+                href={record.bundle_download_url}
+              >
+                整包
+              </Button>
+            )}
+            {deletable ? (
+              <Popconfirm
+                title="确认删除该巡检任务？"
+                description={`任务 ${record.id} 的本地存储目录与产出报告将被一并清理且不可恢复。`}
+                okText="确认删除"
+                cancelText="取消"
+                okButtonProps={{ danger: true }}
+                onConfirm={() => onDeleteJob(record.id)}
+              >
+                <Button type="link" size="small" danger icon={<DeleteOutlined />}>
+                  删除
+                </Button>
+              </Popconfirm>
+            ) : (
+              <Tooltip title="排队或运行中的任务不可删除">
+                <Button type="link" size="small" danger disabled icon={<DeleteOutlined />}>
+                  删除
+                </Button>
+              </Tooltip>
+            )}
+          </Space>
+        )
+      },
     },
   ]
 
   return (
-    <Card
-      size="small"
-      title={`总任务 ${stats.total} · 处理中 ${stats.active} · 已完成 ${stats.completed} · 失败 ${stats.failed}`}
-    >
-      <Table<Job>
-        rowKey="id"
-        size="small"
-        columns={columns}
-        dataSource={jobs}
-        loading={loading}
-        sticky
-        scroll={{ x: 'max-content' }}
-        pagination={{
-          current: page,
-          pageSize: 20,
-          total,
-          showSizeChanger: false,
-          onChange: onPageChange,
-        }}
-      />
-    </Card>
+    <div className={styles.sectionStack}>
+      {/* 四态统计筛选 Bento 卡片矩阵 */}
+      <div className={styles.bentoGrid4}>
+        <BentoStatCard
+          title="全平台总任务"
+          value={stats.total}
+          tone="primary"
+          icon={<AppstoreOutlined />}
+          active={statusFilter === 'all'}
+          onClick={() => toggleStatusCard('all')}
+          subtitle="点击查看全量任务流水"
+        />
+        <BentoStatCard
+          title="运行 / 排队中"
+          value={stats.active}
+          tone="cyan"
+          icon={<SyncOutlined spin={stats.active > 0} />}
+          active={statusFilter === 'active'}
+          onClick={() => toggleStatusCard('active')}
+          subtitle="点击筛选正在执行的任务"
+        />
+        <BentoStatCard
+          title="已完成交付"
+          value={stats.completed}
+          tone="success"
+          icon={<CheckCircleOutlined />}
+          active={statusFilter === 'completed'}
+          onClick={() => toggleStatusCard('completed')}
+          progressPercent={successRate}
+          subtitle={`累计交付完成率 ${successRate}%`}
+        />
+        <BentoStatCard
+          title="异常阻断"
+          value={stats.failed}
+          tone="error"
+          icon={<CloseCircleOutlined />}
+          active={statusFilter === 'failed'}
+          onClick={() => toggleStatusCard('failed')}
+          subtitle="点击定位失败任务排障"
+        />
+      </div>
+
+      {/* 工具栏与分页治理表 */}
+      <div className={styles.panelCard}>
+        <div className={styles.panelToolbar}>
+          <div className={styles.toolbarLeft}>
+            <Segmented
+              value={statusFilter}
+              onChange={(val) =>
+                void onFilterChange({ page: 1, status: String(val) })
+              }
+              options={[
+                { value: 'all', label: `全部 (${stats.total})` },
+                { value: 'active', label: `处理中 (${stats.active})` },
+                { value: 'completed', label: `已完成 (${stats.completed})` },
+                { value: 'failed', label: `失败 (${stats.failed})` },
+              ]}
+            />
+            <Input
+              allowClear
+              prefix={<SearchOutlined />}
+              placeholder="搜索任务 ID / 提交人 / 报告日期 / 系统名…"
+              value={searchDraft}
+              onChange={(event) => setSearchDraft(event.target.value)}
+              onPressEnter={() =>
+                void onFilterChange({ page: 1, q: searchDraft })
+              }
+              className={styles.searchInputWide}
+            />
+          </div>
+          <div className={styles.toolbarRight}>
+            <span className={styles.mutedMeta}>
+              当前筛选共 <MonoText>{total}</MonoText> 条
+            </span>
+            <Button
+              icon={<ReloadOutlined />}
+              loading={loading}
+              onClick={() => void onFilterChange({ page })}
+            >
+              刷新
+            </Button>
+          </div>
+        </div>
+
+        <div className={styles.panelBody}>
+          <Table<Job>
+            rowKey="id"
+            size="small"
+            columns={columns}
+            dataSource={jobs}
+            loading={loading}
+            sticky
+            scroll={{ x: 1060 }}
+            locale={{
+              emptyText: (
+                <EmptyState
+                  title="未检索到符合条件的巡检任务"
+                  description="可尝试切换状态筛选或清空搜索关键词"
+                />
+              ),
+            }}
+            pagination={{
+              current: page,
+              pageSize: 20,
+              total,
+              showSizeChanger: false,
+              onChange: (nextPage) => void onFilterChange({ page: nextPage }),
+            }}
+          />
+        </div>
+      </div>
+    </div>
   )
 }

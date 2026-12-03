@@ -1,65 +1,104 @@
-import { App as AntApp, Tabs } from 'antd'
-import { useState } from 'react'
+import {
+  ClusterOutlined,
+  CodeOutlined,
+  ControlOutlined,
+  FolderOpenOutlined,
+  SafetyCertificateOutlined,
+  TeamOutlined,
+} from '@ant-design/icons'
+import { App as AntApp } from 'antd'
+import type { ReactNode } from 'react'
+import { useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 
 import { AuditManagementSection } from '../components/admin/AuditManagementSection'
-import { InspectionSystemsSection } from '../components/admin/InspectionSystemsSection'
 import { CreateUserModal } from '../components/admin/CreateUserModal'
+import { InspectionSystemsSection } from '../components/admin/InspectionSystemsSection'
 import { JobManagementSection } from '../components/admin/JobManagementSection'
 import { ReportManagementSection } from '../components/admin/ReportManagementSection'
 import { ResetPasswordModal } from '../components/admin/ResetPasswordModal'
+import { SystemConfigSection } from '../components/admin/SystemConfigSection'
 import { UserManagementSection } from '../components/admin/UserManagementSection'
+import styles from '../components/admin/admin.module.css'
 import { PageHeader } from '../components/common'
-import { useAdminPageData, type AdminTabKey } from '../hooks/useAdminPageData'
+import { useAdminPageData } from '../hooks/useAdminPageData'
 import { request } from '../lib/api'
+import { ADMIN_TABS, parseAdminTab, type AdminTabKey } from '../lib/job'
 import type { User } from '../lib/types'
 
-const TAB_KEYS: AdminTabKey[] = ['systems', 'users', 'jobs', 'reports', 'audits']
+const TAB_META: Record<
+  AdminTabKey,
+  { label: string; icon: ReactNode }
+> = {
+  systems: { label: '动态巡检工坊', icon: <CodeOutlined /> },
+  configs: { label: '内置配置全景', icon: <ClusterOutlined /> },
+  reports: { label: '报告归档中心', icon: <FolderOpenOutlined /> },
+  jobs: { label: '全局任务治理', icon: <ControlOutlined /> },
+  users: { label: '账号与公告', icon: <TeamOutlined /> },
+  audits: { label: '安全审计检索', icon: <SafetyCertificateOutlined /> },
+}
 
 export function AdminPage({ localMode }: { localMode: boolean }) {
   const [params, setParams] = useSearchParams()
-  const requested = params.get('tab') as AdminTabKey | null
-  // 本地模式没有多用户体系，用户管理页没有意义
-  const available = localMode ? TAB_KEYS.filter((key) => key !== 'users') : TAB_KEYS
-  const initial = requested && available.includes(requested) ? requested : available[0]
+  const activeTab = parseAdminTab(params.toString(), localMode)
 
-  const [activeTab, setActiveTab] = useState<AdminTabKey>(initial)
+  const availableTabs = useMemo(
+    () => ADMIN_TABS.filter((key) => !(localMode && key === 'users')),
+    [localMode],
+  )
+
+  const [dynamicSystemCount, setDynamicSystemCount] = useState<number | undefined>(
+    undefined,
+  )
   const [createUserOpen, setCreateUserOpen] = useState(false)
-  const [passwordModal, setPasswordModal] = useState<{ open: boolean; user: User | null }>({ open: false, user: null })
+  const [passwordModal, setPasswordModal] = useState<{
+    open: boolean
+    user: User | null
+  }>({ open: false, user: null })
+
   const { message } = AntApp.useApp()
+
   const {
+    systemConfigs,
     users,
     jobs,
     jobPage,
     jobTotal,
     jobStats,
+    jobStatus,
+    jobQuery,
     auditPage,
+    auditAction,
+    auditQuery,
     announcement,
     reportDates,
     reportUsers,
     reportFiles,
     selectedDate,
     selectedUser,
+    reportSubLoading,
     loading,
     setAnnouncement,
-    setSelectedDate,
-    setSelectedUser,
+    selectReportDate,
+    selectReportUser,
+    loadConfigsSection,
     loadUsersSection,
     loadJobsSection,
     loadAuditsSection,
     refreshReports,
   } = useAdminPageData(activeTab)
 
-  const changeTab = (key: string) => {
-    setActiveTab(key as AdminTabKey)
-    setParams({ tab: key }, { replace: true })
+  const changeTab = (nextKey: AdminTabKey) => {
+    setParams({ tab: nextKey }, { replace: true })
   }
 
   const deleteJob = async (jobId: string) => {
     try {
-      await request<{ ok: boolean }>(`/admin/jobs/${jobId}`, { method: 'DELETE' })
-      message.success('任务已删除')
-      await loadJobsSection(jobPage)
+      await request<{ ok: boolean }>(`/admin/jobs/${jobId}`, {
+        method: 'DELETE',
+      })
+      message.success('任务及关联文件已删除')
+      await loadJobsSection({ page: jobPage })
     } catch (error) {
       message.error(error instanceof Error ? error.message : '删除任务失败')
     }
@@ -67,114 +106,211 @@ export function AdminPage({ localMode }: { localMode: boolean }) {
 
   const deleteReport = async (jobId: string, fileName: string) => {
     try {
-      await request<{ ok: boolean }>(`/admin/reports/${jobId}/${encodeURIComponent(fileName)}`, { method: 'DELETE' })
-      message.success('报告已删除')
+      await request<{ ok: boolean }>(
+        `/admin/reports/${jobId}/${encodeURIComponent(fileName)}`,
+        { method: 'DELETE' },
+      )
+      message.success('归档报告已删除，任务 ZIP 整包已同步')
       await refreshReports()
     } catch (error) {
       message.error(error instanceof Error ? error.message : '删除报告失败')
     }
   }
 
-  const allItems = [
-    {
-      key: 'systems',
-      label: '巡检系统',
-      children: <InspectionSystemsSection />,
-    },
-    {
-      key: 'users',
-      label: '用户管理',
-      children: (
-        <UserManagementSection
-          users={users}
-          loading={loading.users}
-          announcement={announcement}
-          onOpenCreateUser={() => setCreateUserOpen(true)}
-          onOpenResetPassword={(user) => setPasswordModal({ open: true, user })}
-          onAnnouncementSaved={(content) => {
-            setAnnouncement(content)
-            message.success('公告已更新')
-          }}
-        />
-      ),
-    },
-    {
-      key: 'jobs',
-      label: '任务管理',
-      children: (
-        <JobManagementSection
-          jobs={jobs}
-          loading={loading.jobs}
-          page={jobPage}
-          total={jobTotal}
-          stats={jobStats}
-          onPageChange={(nextPage) => void loadJobsSection(nextPage)}
-          onDeleteJob={deleteJob}
-        />
-      ),
-    },
-    {
-      key: 'reports',
-      label: 'Word 报告',
-      children: (
-        <ReportManagementSection
-          loading={loading.reports}
-          reportDates={reportDates}
-          reportUsers={reportUsers}
-          reportFiles={reportFiles}
-          selectedDate={selectedDate}
-          selectedUser={selectedUser}
-          onSelectDate={setSelectedDate}
-          onSelectUser={setSelectedUser}
-          onDeleteReport={deleteReport}
-        />
-      ),
-    },
-    {
-      key: 'audits',
-      label: '审计日志',
-      children: (
-        <AuditManagementSection
-          auditPage={auditPage}
-          loading={loading.audits}
-          onPageChange={(nextPage) => void loadAuditsSection(nextPage)}
-        />
-      ),
-    },
-  ]
+  const totalArchivedFiles = useMemo(
+    () => reportDates.reduce((sum, item) => sum + item.count, 0),
+    [reportDates],
+  )
+
+  const tabCounts: Partial<Record<AdminTabKey, number>> = {
+    systems: dynamicSystemCount,
+    configs: systemConfigs?.total_systems,
+    reports: reportDates.length > 0 ? totalArchivedFiles : undefined,
+    jobs: jobStats.total > 0 ? jobStats.total : undefined,
+    users: users.length > 0 ? users.length : undefined,
+    audits: auditPage ? auditPage.total : undefined,
+  }
 
   return (
-    <>
-      <PageHeader title="系统管理" description="用户、任务、报告归档与审计" />
-      <Tabs
-        activeKey={activeTab}
-        onChange={changeTab}
-        items={allItems.filter((item) => available.includes(item.key as AdminTabKey))}
+    <div className={styles.adminShell}>
+      <PageHeader
+        title="系统治理与配置全景中心"
+        description="统一管控动态巡检 VBS 脚本工坊、10 大内置系统白名单、Word 报告归档库、全平台任务与安全审计流水"
+        extra={
+          localMode ? (
+            <span className={`${styles.headerBadge} ${styles.headerBadgeCyan}`}>
+              LOCAL WORKSTATION · 本地免登录治理模式
+            </span>
+          ) : (
+            <span className={styles.headerBadge}>
+              <SafetyCertificateOutlined />
+              ADMIN GOVERNANCE · 全量治理权限
+            </span>
+          )
+        }
       />
+
+      <div
+        role="tablist"
+        aria-label="系统管理六大模块导航"
+        className={styles.moduleNav}
+      >
+        {availableTabs.map((key, idx) => {
+          const meta = TAB_META[key]
+          const active = activeTab === key
+          const count = tabCounts[key]
+          return (
+            <button
+              key={key}
+              id={`admin-tab-${key}`}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              aria-controls={`admin-panel-${key}`}
+              tabIndex={active ? 0 : -1}
+              className={`${styles.moduleTab} ${
+                active ? styles.moduleTabActive : ''
+              }`}
+              onClick={() => changeTab(key)}
+              onKeyDown={(event) => {
+                if (event.key === 'ArrowRight') {
+                  event.preventDefault()
+                  const next = availableTabs[(idx + 1) % availableTabs.length]
+                  changeTab(next)
+                } else if (event.key === 'ArrowLeft') {
+                  event.preventDefault()
+                  const prev =
+                    availableTabs[
+                      (idx - 1 + availableTabs.length) % availableTabs.length
+                    ]
+                  changeTab(prev)
+                }
+              }}
+            >
+              <span className={styles.moduleTabIcon}>{meta.icon}</span>
+              <span>{meta.label}</span>
+              {count !== undefined && (
+                <span className={styles.moduleTabBadge}>{count}</span>
+              )}
+            </button>
+          )
+        })}
+      </div>
+
+      <div
+        id={`admin-panel-${activeTab}`}
+        role="tabpanel"
+        aria-labelledby={`admin-tab-${activeTab}`}
+        className={styles.moduleStage}
+      >
+        {activeTab === 'systems' && (
+          <InspectionSystemsSection onCountChange={setDynamicSystemCount} />
+        )}
+
+        {activeTab === 'configs' && (
+          <SystemConfigSection
+            data={systemConfigs}
+            loading={loading.configs}
+            onRefresh={loadConfigsSection}
+          />
+        )}
+
+        {activeTab === 'reports' && (
+          <ReportManagementSection
+            loading={loading.reports}
+            subLoading={reportSubLoading}
+            reportDates={reportDates}
+            reportUsers={reportUsers}
+            reportFiles={reportFiles}
+            selectedDate={selectedDate}
+            selectedUser={selectedUser}
+            onSelectDate={selectReportDate}
+            onSelectUser={selectReportUser}
+            onDeleteReport={deleteReport}
+            onRefresh={refreshReports}
+          />
+        )}
+
+        {activeTab === 'jobs' && (
+          <JobManagementSection
+            jobs={jobs}
+            loading={loading.jobs}
+            page={jobPage}
+            total={jobTotal}
+            stats={jobStats}
+            statusFilter={jobStatus}
+            query={jobQuery}
+            onFilterChange={loadJobsSection}
+            onDeleteJob={deleteJob}
+          />
+        )}
+
+        {activeTab === 'users' && !localMode && (
+          <UserManagementSection
+            users={users}
+            loading={loading.users}
+            announcement={announcement}
+            onOpenCreateUser={() => setCreateUserOpen(true)}
+            onOpenResetPassword={(user) => setPasswordModal({ open: true, user })}
+            onAnnouncementSaved={(content) => {
+              setAnnouncement(content)
+              message.success('系统置顶公告已发布更新')
+            }}
+          />
+        )}
+
+        {activeTab === 'audits' && (
+          <AuditManagementSection
+            auditPage={auditPage}
+            loading={loading.audits}
+            actionFilter={auditAction}
+            query={auditQuery}
+            onFilterChange={loadAuditsSection}
+          />
+        )}
+      </div>
+
       <CreateUserModal
         open={createUserOpen}
         onCancel={() => setCreateUserOpen(false)}
         onSubmit={async (values) => {
-          await request<{ ok: boolean }>('/admin/users', { method: 'POST', body: JSON.stringify(values) })
-          setCreateUserOpen(false)
-          message.success('用户创建成功')
-          await loadUsersSection()
+          try {
+            await request<{ ok: boolean }>('/admin/users', {
+              method: 'POST',
+              body: JSON.stringify(values),
+            })
+            setCreateUserOpen(false)
+            message.success(`账号 ${values.username} 创建成功`)
+            await loadUsersSection()
+          } catch (error) {
+            message.error(error instanceof Error ? error.message : '创建用户失败')
+            throw error
+          }
         }}
       />
+
       <ResetPasswordModal
         open={passwordModal.open}
         user={passwordModal.user}
         onCancel={() => setPasswordModal({ open: false, user: null })}
         onSubmit={async (values) => {
           if (!passwordModal.user) return
-          await request<{ ok: boolean }>(`/admin/users/${passwordModal.user.id}/password`, {
-            method: 'PUT',
-            body: JSON.stringify(values),
-          })
-          message.success('密码已重置')
-          setPasswordModal({ open: false, user: null })
+          try {
+            await request<{ ok: boolean }>(
+              `/admin/users/${passwordModal.user.id}/password`,
+              {
+                method: 'PUT',
+                body: JSON.stringify(values),
+              },
+            )
+            message.success(`已重置 ${passwordModal.user.username} 的登录密码`)
+            setPasswordModal({ open: false, user: null })
+          } catch (error) {
+            message.error(error instanceof Error ? error.message : '重置密码失败')
+            throw error
+          }
         }}
       />
-    </>
+    </div>
   )
 }

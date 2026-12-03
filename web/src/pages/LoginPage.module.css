@@ -1,143 +1,446 @@
-/* stylelint-disable color-no-hex -- Stage 2 fe-shell-auth 重写时移除 */
+/* Precision Telecom Ops Workbench 2.0 —— 双栏深海网络拓扑态势画布 + 悬浮安全登录舱
+   严守 100% var(--app-hero-*) 与 var(--app-*) 变量、零硬编码 Hex、零 .ant-* 穿透 */
+
 .shell {
   display: grid;
-  grid-template-columns: 58fr 42fr;
+  grid-template-columns: 56fr 44fr;
   min-height: 100vh;
+  background: var(--app-bg-layout);
 }
 
-/* 纯色底，不用渐变 —— 渐变 hero 是最典型的"通用 SaaS"观感 */
+/* ---------------------------------------------------------------- 左栏：56% 深海拓扑态势画布 */
+
 .hero {
-  background: #0c2440;
-  color: #e6edf6;
-  padding: 48px 44px;
+  position: relative;
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  gap: 28px;
-  position: relative;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 36px 44px 30px;
+  background: var(--app-hero-bg);
+  color: var(--app-hero-text);
   overflow: hidden;
+  border-right: 1px solid var(--app-hero-border);
 }
 
-:global(:root[data-theme='dark']) .hero {
-  background: #0b1119;
-}
-
-/* 极淡的等距网格，暗示机房/拓扑，不喧宾夺主 */
-.hero::after {
+/* 等距坐标网格底纹 */
+.hero::before {
   content: '';
   position: absolute;
   inset: 0;
-  background-image: repeating-linear-gradient(0deg, rgb(255 255 255 / 4%) 0 1px, transparent 1px 40px),
-    repeating-linear-gradient(90deg, rgb(255 255 255 / 4%) 0 1px, transparent 1px 40px);
+  background-image:
+    repeating-linear-gradient(0deg, var(--app-hero-grid) 0 1px, transparent 1px 36px),
+    repeating-linear-gradient(90deg, var(--app-hero-grid) 0 1px, transparent 1px 36px);
   pointer-events: none;
 }
 
-.heroBrand {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 14px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
+/* 顶部电光青微光氛围层 */
+.hero::after {
+  content: '';
+  position: absolute;
+  top: -140px;
+  right: -120px;
+  width: 440px;
+  height: 440px;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--app-hero-border) 0%, transparent 70%);
+  pointer-events: none;
 }
 
-.heroMark {
-  width: 8px;
-  height: 20px;
-  border-radius: 2px;
-  background: #4e90de;
+.heroTop,
+.heroCenter,
+.heroFooter {
+  position: relative;
+  z-index: 1;
+}
+
+.heroTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.heroBrand {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.heroBrandText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.heroBrandName {
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--app-hero-text);
+}
+
+.heroBrandCode {
+  font-family: var(--app-font-code);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--app-hero-cyan);
+}
+
+.heroLiveBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--app-hero-border);
+  background: var(--app-hero-surface);
+  font-family: var(--app-font-code);
+  font-size: 11px;
+  color: var(--app-hero-cyan);
+}
+
+.heroPulseDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--app-hero-cyan);
+  box-shadow: 0 0 0 3px var(--app-hero-border);
+}
+
+.heroCenter {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  max-width: 660px;
+}
+
+.heroHeadingWrap {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
 
 .heroTitle {
   margin: 0;
-  font-size: 26px;
-  line-height: 1.45;
-  font-weight: 600;
+  font-size: 27px;
+  font-weight: 700;
+  line-height: 1.32;
+  letter-spacing: -0.015em;
+  color: var(--app-hero-text);
   text-wrap: balance;
 }
 
-.heroList {
+.heroSubtitle {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.65;
+  color: var(--app-hero-muted);
+  max-width: 60ch;
+}
+
+/* 拓扑插画玻璃态画框 */
+.topologyStage {
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  border-top: 1px solid rgb(255 255 255 / 12%);
-  padding-top: 24px;
+  gap: 8px;
+  padding: 14px 16px 12px;
+  border-radius: var(--app-radius-xl);
+  border: 1px solid var(--app-hero-border);
+  background: var(--app-hero-surface);
+  backdrop-filter: blur(8px);
 }
 
-.heroItem {
+.topologyStageBar {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
+  justify-content: space-between;
   gap: 12px;
-  font-size: 13.5px;
-  color: #b8c6d8;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--app-hero-border);
+  font-family: var(--app-font-code);
+  font-size: 10.5px;
+  letter-spacing: 0.05em;
+  color: var(--app-hero-muted);
 }
 
-.heroIcon {
-  color: #7db0ea;
-  margin-top: 2px;
+.topologyStageTag {
+  color: var(--app-hero-cyan);
+  font-weight: 600;
 }
+
+.topologySvg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 216px;
+}
+
+/* 2x2 四步自动化流水线玻璃态信息卡 */
+.pipelineGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.pipelineCard {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 13px 15px;
+  border-radius: var(--app-radius-lg);
+  border: 1px solid var(--app-hero-border);
+  background: var(--app-hero-surface);
+  backdrop-filter: blur(6px);
+  transition:
+    border-color var(--app-transition),
+    transform var(--app-transition);
+}
+
+.pipelineCard:hover {
+  border-color: var(--app-hero-cyan);
+}
+
+.pipelineCardHeader {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pipelineStepNum {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1px 6px;
+  border-radius: var(--app-radius-sm);
+  border: 1px solid var(--app-hero-border);
+  font-family: var(--app-font-code);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--app-hero-cyan);
+}
+
+.pipelineStepTitle {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--app-hero-text);
+}
+
+.pipelineStepDesc {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.52;
+  color: var(--app-hero-muted);
+}
+
+/* 左栏底部技术铭牌 */
+.heroFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-top: 14px;
+  border-top: 1px solid var(--app-hero-border);
+  font-family: var(--app-font-code);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: var(--app-hero-muted);
+}
+
+.heroFooterPill {
+  color: var(--app-hero-cyan);
+}
+
+/* ---------------------------------------------------------------- 右栏：44% 悬浮安全登录舱 */
 
 .panel {
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  padding: 48px 44px;
-  background: var(--app-bg-container);
+  justify-content: space-between;
+  padding: 24px 36px;
+  background: var(--app-bg-layout);
 }
 
-.panelInner {
+.panelTopBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.panelGatewayTag {
+  font-family: var(--app-font-code);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--app-text-3);
+}
+
+.panelCenter {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px 0;
+}
+
+.authCard {
+  position: relative;
   width: 100%;
-  max-width: 340px;
-  margin-inline: auto;
+  max-width: 416px;
+  padding: 34px 32px 28px;
+  border-radius: var(--app-radius-xl);
+  border: 1px solid var(--app-border);
+  background: var(--app-bg-elevated);
+  box-shadow: var(--app-shadow-card-hover);
+  overflow: hidden;
+}
+
+/* 悬浮卡顶部双核色微光丝带 */
+.authCard::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: linear-gradient(90deg, var(--app-primary), var(--app-accent-cyan));
+}
+
+.authBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 10px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--app-primary-bg);
+  border: 1px solid var(--app-primary-border);
+  font-family: var(--app-font-code);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  color: var(--app-primary);
 }
 
 .panelTitle {
-  margin: 0 0 4px;
+  margin: 0 0 6px;
   font-size: 22px;
-  font-weight: 600;
+  font-weight: 700;
+  letter-spacing: -0.01em;
   color: var(--app-text);
 }
 
 .panelHint {
-  margin: 0 0 24px;
+  margin: 0 0 22px;
   font-size: 13px;
+  line-height: 1.5;
   color: var(--app-text-2);
 }
 
-.panelFooter {
-  margin-top: 24px;
-  font-size: 12px;
-  color: var(--app-text-3);
-  font-family: var(--app-font-code);
+.errorBanner {
+  margin-bottom: 16px;
+  padding: 9px 12px;
+  border-radius: var(--app-radius);
+  background: var(--app-error-bg);
+  border: 1px solid var(--app-error-border);
+  color: var(--app-error);
+  font-size: 12.5px;
+  line-height: 1.5;
 }
 
-@media (max-width: 900px) {
+.inputPrefix {
+  color: var(--app-text-3);
+  margin-right: 4px;
+}
+
+.submitBtn {
+  height: 44px;
+  margin-top: 6px;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.securityNotice {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--app-border-2);
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--app-text-3);
+}
+
+.securityNoticeIcon {
+  color: var(--app-accent-cyan);
+  margin-top: 2px;
+  flex-shrink: 0;
+}
+
+.panelBottomBar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--app-font-code);
+  font-size: 11.5px;
+  color: var(--app-text-3);
+  text-align: center;
+}
+
+/* ---------------------------------------------------------------- 响应式断点适配 */
+
+@media (max-width: 1080px) {
+  .hero {
+    padding: 28px 28px 24px;
+  }
+
+  .panel {
+    padding: 20px 24px;
+  }
+
+  .heroTitle {
+    font-size: 23px;
+  }
+}
+
+@media (max-width: 920px) {
   .shell {
     grid-template-columns: 1fr;
     grid-template-rows: auto 1fr;
   }
 
   .hero {
-    padding: 18px 20px;
-    gap: 0;
+    padding: 20px 22px;
+    border-right: 0;
+    border-bottom: 1px solid var(--app-hero-border);
+    gap: 14px;
   }
 
-  .heroTitle,
-  .heroList {
+  .topologyStage,
+  .pipelineGrid,
+  .heroFooter {
     display: none;
   }
 
+  .heroTitle {
+    font-size: 20px;
+  }
+
   .panel {
-    padding: 32px 20px;
+    padding: 20px;
   }
 }
 
 @media (max-width: 640px) {
-  .panel {
-    padding: 24px 16px;
+  .heroLiveBadge {
+    display: none;
+  }
+
+  .authCard {
+    padding: 26px 20px 22px;
   }
 }
-/* stylelint-enable color-no-hex */

@@ -1,119 +1,636 @@
+/* Precision Telecom Ops Workbench 2.0 —— 全局控制台壳层、启动屏与密码安全弹窗样式
+   严守 100% var(--app-*) 令牌、零硬编码 Hex、零 .ant-* 穿透、零 900px 旧断点冲突 */
+
+/* ---------------------------------------------------------------- 2.0 全屏启动屏 */
+
+.bootScreen {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: var(--app-bg-layout);
+}
+
+.bootCard {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 32px 40px;
+  border-radius: var(--app-radius-xl);
+  border: 1px solid var(--app-border);
+  background: var(--app-bg-container);
+  box-shadow: var(--app-shadow-card-hover);
+  text-align: center;
+}
+
+.bootLogoWrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px;
+  border-radius: var(--app-radius-lg);
+  background: var(--app-bg-subtle);
+  border: 1px solid var(--app-border-2);
+}
+
+.bootTitle {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--app-text);
+}
+
+.bootSub {
+  font-family: var(--app-font-code);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: var(--app-accent-cyan);
+}
+
+.bootStatus {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 2px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: var(--app-accent-cyan-bg);
+  border: 1px solid var(--app-accent-cyan-border);
+  font-size: 12px;
+  color: var(--app-accent-cyan);
+}
+
+/* ---------------------------------------------------------------- 全局壳层骨架 */
+
 .layout {
   min-height: 100vh;
 }
 
 .sider {
+  position: sticky;
+  top: 0;
+  height: 100vh;
   border-right: 1px solid var(--app-border-2);
-  display: flex;
-  flex-direction: column;
+  z-index: 20;
 }
 
-.brand {
+.siderInner {
   display: flex;
-  align-items: center;
-  gap: 10px;
-  height: 52px;
-  padding: 0 16px;
-  border-bottom: 1px solid var(--app-border-2);
+  flex-direction: column;
+  height: 100%;
   overflow: hidden;
 }
 
-.brandMark {
-  flex: none;
-  width: 8px;
-  height: 20px;
-  border-radius: 2px;
-  background: var(--app-primary);
+.drawerInner {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: var(--app-bg-chrome);
+}
+
+/* ---------------------------------------------------------------- 品牌铭牌头 */
+
+.brandHeader {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  height: 56px;
+  padding: 0 14px;
+  border: 0;
+  border-bottom: 1px solid var(--app-border-2);
+  background: transparent;
+  color: var(--app-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color var(--app-transition);
+}
+
+.brandHeader:hover {
+  background: var(--app-bg-hover);
+}
+
+.brandHeader:focus-visible {
+  outline: 2px solid var(--app-primary);
+  outline-offset: -2px;
+}
+
+.brandHeaderCollapsed {
+  justify-content: center;
+  padding: 0;
+}
+
+.brandTextGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  overflow: hidden;
 }
 
 .brandName {
-  font-size: 14px;
-  font-weight: 600;
+  font-size: 14.5px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   color: var(--app-text);
 }
 
-.nav {
-  flex: 1;
-  padding: 8px 0;
-  overflow-y: auto;
+.brandSub {
+  font-family: var(--app-font-code);
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  color: var(--app-accent-cyan);
 }
 
+/* ---------------------------------------------------------------- 侧栏主行动按钮 (Primary CTA) */
+
+.ctaWrap {
+  padding: 12px 12px 6px;
+  flex-shrink: 0;
+}
+
+.ctaWrapCollapsed {
+  padding: 12px 0 6px;
+  display: flex;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.ctaBtn {
+  height: 38px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.ctaIconBtn {
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ---------------------------------------------------------------- 分组导航菜单区 */
+
+.navScroll {
+  flex: 1;
+  min-height: 0;
+  padding: 4px 0 10px;
+  overflow: hidden auto;
+}
+
+/* ---------------------------------------------------------------- 底部引擎健康脉冲舱 + 折叠栏 */
+
 .siderFooter {
-  padding: 10px 16px;
-  border-top: 1px solid var(--app-border-2);
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  padding: 10px 12px;
+  border-top: 1px solid var(--app-border-2);
+  background: var(--app-bg-subtle);
+  flex-shrink: 0;
+}
+
+.siderFooterCollapsed {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 0;
+  border-top: 1px solid var(--app-border-2);
+  background: var(--app-bg-subtle);
+  flex-shrink: 0;
+}
+
+.healthPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 4px 8px;
+  border: 1px solid transparent;
+  border-radius: var(--app-radius-sm);
+  background: transparent;
+  color: var(--app-text-2);
+  font: inherit;
   font-size: 12px;
-  color: var(--app-text-3);
+  cursor: pointer;
+  transition:
+    background-color var(--app-transition),
+    border-color var(--app-transition);
+}
+
+.healthPill:hover {
+  background: var(--app-bg-hover);
+  border-color: var(--app-border);
+}
+
+.healthPill:focus-visible {
+  outline: 2px solid var(--app-primary);
+  outline-offset: 1px;
+}
+
+.healthPillOffline {
+  color: var(--app-error);
+  background: var(--app-error-bg);
+  border-color: var(--app-error-border);
+}
+
+.healthPillOffline:hover {
+  background: var(--app-error-bg);
+  border-color: var(--app-error);
+}
+
+.healthDotBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--app-border-2);
+  border-radius: var(--app-radius);
+  background: var(--app-bg-container);
+  cursor: pointer;
+  transition:
+    border-color var(--app-transition),
+    background-color var(--app-transition);
+}
+
+.healthDotBtn:hover {
+  border-color: var(--app-border-highlight);
+  background: var(--app-bg-hover);
+}
+
+.healthDotBtnOffline {
+  border-color: var(--app-error-border);
+  background: var(--app-error-bg);
+}
+
+.healthText {
+  font-size: 12px;
+  font-weight: 500;
   white-space: nowrap;
   overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pulseAnchor {
+  position: relative;
+  display: inline-flex;
+  width: 8px;
+  height: 8px;
+  flex-shrink: 0;
+}
+
+.pulseCore {
+  position: relative;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--app-accent-cyan);
+}
+
+.pulseHalo {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: var(--app-accent-cyan);
+  animation: shell-pulse 2s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
+.pulseOnline .pulseCore,
+.pulseOnline .pulseHalo {
+  background: var(--app-success);
+}
+
+.pulseOffline .pulseCore,
+.pulseOffline .pulseHalo {
+  background: var(--app-error);
+}
+
+@keyframes shell-pulse {
+  0% {
+    transform: scale(1);
+    opacity: 0.75;
+  }
+
+  75%,
+  100% {
+    transform: scale(2.4);
+    opacity: 0;
+  }
+}
+
+.collapseBtn {
+  color: var(--app-text-2);
+  flex-shrink: 0;
+}
+
+/* ---------------------------------------------------------------- 响应式顶栏与个人安全中枢 */
+
+.mainLayout {
+  min-width: 0;
 }
 
 .header {
+  position: sticky;
+  top: 0;
+  z-index: 15;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
   border-bottom: 1px solid var(--app-border-2);
+  line-height: normal;
+}
+
+.headerLeft {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+}
+
+.hamburgerBtn {
+  flex-shrink: 0;
+  color: var(--app-text);
+}
+
+.headerBadge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: var(--app-radius-sm);
+  background: var(--app-bg-subtle);
+  border: 1px solid var(--app-border-2);
+  font-family: var(--app-font-code);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--app-text-2);
+  flex-shrink: 0;
+}
+
+.headerBadgeGovernance {
+  background: var(--app-primary-bg);
+  border-color: var(--app-primary-border);
+  color: var(--app-primary);
+}
+
+.headerTitle {
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--app-text);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.headerDot {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--app-text-4);
+  flex-shrink: 0;
+}
+
+.headerSubtitle {
+  font-size: 12.5px;
+  color: var(--app-text-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
 }
 
 .headerRight {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.headerDivider {
+  width: 1px;
+  height: 18px;
+  background: var(--app-border-2);
+}
+
+.localStationPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: var(--app-accent-cyan-bg);
+  border: 1px solid var(--app-accent-cyan-border);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--app-accent-cyan);
+  white-space: nowrap;
 }
 
 .userButton {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  border: 0;
-  background: transparent;
+  gap: 8px;
+  height: 36px;
+  padding: 3px 10px 3px 5px;
+  border: 1px solid var(--app-border-2);
+  border-radius: 999px;
+  background: var(--app-bg-subtle);
   color: var(--app-text);
   font: inherit;
   cursor: pointer;
-  padding: 4px 6px;
-  border-radius: var(--app-radius);
+  transition:
+    background-color var(--app-transition),
+    border-color var(--app-transition),
+    box-shadow var(--app-transition);
 }
 
 .userButton:hover {
-  background: var(--app-fill-tertiary);
+  background: var(--app-bg-hover);
+  border-color: var(--app-border-highlight);
 }
 
 .userButton:focus-visible {
   outline: 2px solid var(--app-primary);
-  outline-offset: 1px;
+  outline-offset: 2px;
 }
 
+.userAvatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--app-primary);
+  color: rgb(255 255 255);
+  font-family: var(--app-font-code);
+  font-size: 12px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.userName {
+  font-size: 13px;
+  font-weight: 600;
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.userRolePill {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 500;
+  background: var(--app-neutral-bg);
+  color: var(--app-text-2);
+  white-space: nowrap;
+}
+
+.userRoleAdmin {
+  background: var(--app-primary-bg);
+  color: var(--app-primary);
+}
+
+.userCaret {
+  font-size: 10px;
+  color: var(--app-text-3);
+}
+
+.dropdownUserHeader {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 2px 0;
+}
+
+.dropdownUserTitle {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--app-text);
+}
+
+.dropdownUserMeta {
+  font-family: var(--app-font-code);
+  font-size: 11.5px;
+  color: var(--app-text-3);
+}
+
+/* ---------------------------------------------------------------- 工作台主画布与异常反馈容器 */
+
 .content {
-  padding: 24px;
-  max-width: 1440px;
+  padding: 22px 24px 32px;
+  max-width: 1480px;
   margin-inline: auto;
   width: 100%;
 }
 
-.mobileTrigger {
-  display: none;
+.resultWrap {
+  min-height: 68vh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
 }
+
+/* ---------------------------------------------------------------- 修改密码弹窗专属局部样式 */
+
+.modalTitleWrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.modalTitleIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--app-radius-sm);
+  background: var(--app-primary-bg);
+  color: var(--app-primary);
+  font-size: 15px;
+}
+
+.passwordHintBox {
+  margin-bottom: 16px;
+  padding: 10px 12px;
+  border-radius: var(--app-radius);
+  background: var(--app-bg-subtle);
+  border: 1px solid var(--app-border-2);
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--app-text-2);
+}
+
+.monoCode {
+  font-family: var(--app-font-code);
+  color: var(--app-text);
+}
+
+.modalErrorBanner {
+  margin-bottom: 14px;
+  padding: 9px 12px;
+  border-radius: var(--app-radius);
+  background: var(--app-error-bg);
+  border: 1px solid var(--app-error-border);
+  color: var(--app-error);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.fieldIcon {
+  color: var(--app-text-3);
+}
+
+.modalActions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+/* ---------------------------------------------------------------- 内容间距响应式微调 */
 
 @media (max-width: 1200px) {
   .content {
-    padding: 16px;
+    padding: 18px 18px 28px;
   }
-}
 
-@media (max-width: 900px) {
-  /* 侧栏收进抽屉，头部出现汉堡按钮 */
-  .mobileTrigger {
-    display: inline-flex;
+  .headerDot,
+  .headerSubtitle {
+    display: none;
   }
 }
 
 @media (max-width: 640px) {
   .content {
-    padding: 12px;
+    padding: 14px 12px 24px;
+  }
+
+  .userRolePill {
+    display: none;
   }
 }

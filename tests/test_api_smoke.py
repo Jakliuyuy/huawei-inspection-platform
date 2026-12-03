@@ -42,17 +42,26 @@ def app_module():
         DEFAULT_ADMIN_PASSWORD=ADMIN_PASS,
         MAX_JOB_WORKERS="1",  # 走串行分支，避免测试里起进程池
         RETENTION_DAYS="30",
+        # 显式置空而非 pop：防止 backend.config 的 load_dotenv(.env) 把宿主真实线上 SMTP 凭据读进来
+        SMTP_USERNAME="",
+        SMTP_PASSWORD="",
     )
-    # SMTP_* 一律不设：发信端点直接 400，测试不可能真发邮件
-    for key in ("SMTP_USERNAME", "SMTP_PASSWORD"):
-        os.environ.pop(key, None)
 
     sys.path.insert(0, str(REPO_ROOT))
+    saved_smtp: tuple[str, str] | None = None
     try:
+        import backend.config as app_config  # noqa: PLC0415
+
+        saved_smtp = (app_config.SMTP_USERNAME, app_config.SMTP_PASSWORD)
+        app_config.SMTP_USERNAME = ""
+        app_config.SMTP_PASSWORD = ""
         import server  # noqa: PLC0415
 
         yield server
     finally:
+        if saved_smtp is not None and "backend.config" in sys.modules:
+            sys.modules["backend.config"].SMTP_USERNAME = saved_smtp[0]
+            sys.modules["backend.config"].SMTP_PASSWORD = saved_smtp[1]
         sys.modules.pop("server", None)
         if saved_server is not None:
             sys.modules["server"] = saved_server

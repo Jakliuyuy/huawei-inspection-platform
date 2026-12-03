@@ -1,0 +1,1620 @@
+/* 新建巡检向导（双引擎三步沉浸式工作台）独立样式模块
+   严守 100% var(--app-*) 主题令牌、零硬编码 Hex、零 .ant-* 穿透、平铺低特异性（<= 0,2,0） */
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+/* ---------------------------------------------------------------- 顶部向导头与双引擎切换舱 */
+
+.heroShell {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px 22px;
+  border-radius: var(--app-radius-xl);
+  border: 1px solid var(--app-border);
+  background: var(--app-bg-container);
+  box-shadow: var(--app-shadow-card);
+}
+
+.heroTop {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+
+.heroCopy {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 260px;
+  flex: 1;
+}
+
+.heroEyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--app-font-code);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--app-primary);
+}
+
+.heroEyebrowCyan {
+  color: var(--app-accent-cyan);
+}
+
+.heroTitle {
+  margin: 0;
+  font-size: 21px;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+  line-height: 1.3;
+  color: var(--app-text);
+}
+
+.heroSubtitle {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--app-text-2);
+  max-width: 68ch;
+}
+
+/* 右上角双引擎切换卡片组 */
+
+.engineSwitcher {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(236px, 272px));
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.engineCard {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  padding: 11px 13px;
+  border-radius: var(--app-radius-lg);
+  border: 1px solid var(--app-border);
+  background: var(--app-bg-subtle);
+  color: var(--app-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color var(--app-transition),
+    background-color var(--app-transition),
+    box-shadow var(--app-transition);
+}
+
+.engineCard:focus-visible {
+  outline: 2px solid var(--app-primary);
+  outline-offset: 2px;
+}
+
+.engineCard:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.engineCard:hover:not(:disabled) {
+  border-color: var(--app-border-highlight);
+  background: var(--app-bg-elevated);
+}
+
+.engineCardActiveCobalt {
+  border-color: var(--app-primary);
+  background: var(--app-primary-bg);
+  box-shadow: var(--app-shadow-card);
+}
+
+.engineCardActiveCyan {
+  border-color: var(--app-accent-cyan);
+  background: var(--app-accent-cyan-bg);
+  box-shadow: var(--app-shadow-card);
+}
+
+.engineIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--app-radius);
+  background: var(--app-bg-container);
+  border: 1px solid var(--app-border-2);
+  color: var(--app-text-2);
+  font-size: 15px;
+  flex-shrink: 0;
+}
+
+.engineIconCobalt {
+  background: var(--app-primary);
+  border-color: var(--app-primary);
+  color: var(--app-hero-text);
+}
+
+.engineIconCyan {
+  background: var(--app-accent-cyan);
+  border-color: var(--app-accent-cyan);
+  color: var(--app-hero-text);
+}
+
+.engineBody {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  flex: 1;
+}
+
+.engineTitleRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.engineName {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--app-text);
+}
+
+.engineBadge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-family: var(--app-font-code);
+  font-size: 11px;
+  font-weight: 600;
+  background: var(--app-bg-container);
+  border: 1px solid var(--app-border);
+  color: var(--app-text-2);
+  white-space: nowrap;
+}
+
+.engineBadgeCobalt {
+  background: var(--app-bg-container);
+  border-color: var(--app-primary-border);
+  color: var(--app-primary);
+}
+
+.engineBadgeCyan {
+  background: var(--app-bg-container);
+  border-color: var(--app-accent-cyan-border);
+  color: var(--app-accent-cyan);
+}
+
+.engineDesc {
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--app-text-3);
+}
+
+/* 定制三步可视化导引条 */
+
+.stepperTrack {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  padding-top: 14px;
+  border-top: 1px solid var(--app-border-2);
+}
+
+.stepNode {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 14px;
+  border-radius: var(--app-radius-lg);
+  border: 1px solid var(--app-border-2);
+  background: var(--app-bg-subtle);
+  color: var(--app-text);
+  font: inherit;
+  text-align: left;
+  transition:
+    border-color var(--app-transition),
+    background-color var(--app-transition),
+    box-shadow var(--app-transition);
+}
+
+.stepNodeClickable {
+  cursor: pointer;
+}
+
+.stepNodeClickable:hover {
+  border-color: var(--app-primary);
+  background: var(--app-bg-hover);
+}
+
+.stepNodeClickable:focus-visible {
+  outline: 2px solid var(--app-primary);
+  outline-offset: 2px;
+}
+
+.stepNodeActive {
+  border-color: var(--app-primary-border);
+  background: var(--app-primary-bg);
+}
+
+.stepNodeActiveCyan {
+  border-color: var(--app-accent-cyan-border);
+  background: var(--app-accent-cyan-bg);
+}
+
+.stepNodeDone {
+  border-color: var(--app-success-border);
+  background: var(--app-bg-container);
+}
+
+.stepBadge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  font-family: var(--app-font-code);
+  font-size: 12px;
+  font-weight: 700;
+  border: 1px solid var(--app-border);
+  background: var(--app-bg-container);
+  color: var(--app-text-3);
+  flex-shrink: 0;
+}
+
+.stepBadgeActive {
+  border-color: var(--app-primary);
+  background: var(--app-primary);
+  color: var(--app-hero-text);
+}
+
+.stepBadgeActiveCyan {
+  border-color: var(--app-accent-cyan);
+  background: var(--app-accent-cyan);
+  color: var(--app-hero-text);
+}
+
+.stepBadgeDone {
+  border-color: var(--app-success-border);
+  background: var(--app-success-bg);
+  color: var(--app-success);
+}
+
+.stepText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.stepTitleRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.stepTitle {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--app-text-2);
+}
+
+.stepTitleActive {
+  color: var(--app-text);
+}
+
+.stepBackHint {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--app-primary);
+}
+
+.stepSub {
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: var(--app-text-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---------------------------------------------------------------- 双栏主工作区通用骨架 */
+
+.workbenchGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 372px;
+  gap: 16px;
+  align-items: start;
+}
+
+.mainCol {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.sideCol {
+  position: sticky;
+  top: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.surfacePanel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 18px 20px;
+  border-radius: var(--app-radius-xl);
+  border: 1px solid var(--app-border);
+  background: var(--app-bg-container);
+  box-shadow: var(--app-shadow-card);
+}
+
+.panelHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.panelTitleGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.panelTitle {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--app-text);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.panelSubtitle {
+  margin: 0;
+  font-size: 12px;
+  color: var(--app-text-3);
+}
+
+/* ---------------------------------------------------------------- Step 1：导入模式卡与凹槽拖拽舱 */
+
+.modeSwitchGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.modeCard {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: var(--app-radius-lg);
+  border: 1px solid var(--app-border);
+  background: var(--app-bg-subtle);
+  color: var(--app-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color var(--app-transition),
+    background-color var(--app-transition),
+    box-shadow var(--app-transition);
+}
+
+.modeCard:focus-visible {
+  outline: 2px solid var(--app-primary);
+  outline-offset: 2px;
+}
+
+.modeCard:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.modeCard:hover:not(:disabled) {
+  border-color: var(--app-border-highlight);
+  background: var(--app-bg-hover);
+}
+
+.modeCardActive {
+  border-color: var(--app-primary);
+  background: var(--app-primary-bg);
+}
+
+.modeIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--app-radius);
+  background: var(--app-bg-container);
+  border: 1px solid var(--app-border-2);
+  color: var(--app-text-2);
+  font-size: 17px;
+  flex-shrink: 0;
+}
+
+.modeIconActive {
+  background: var(--app-primary);
+  border-color: var(--app-primary);
+  color: var(--app-hero-text);
+}
+
+.modeCopy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.modeTitle {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--app-text);
+}
+
+.modeHint {
+  font-size: 12px;
+  color: var(--app-text-3);
+}
+
+.hiddenInput {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* 凹槽式交互拖拽舱 —— 严禁做 transform: scale，防止指针越界触发假 dragleave */
+
+.dropzoneWell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 248px;
+  padding: 28px 24px;
+  border-radius: var(--app-radius-xl);
+  border: 1.5px dashed var(--app-border-highlight);
+  background: var(--app-bg-subtle);
+  color: var(--app-text);
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+  transition:
+    border-color var(--app-transition),
+    background-color var(--app-transition),
+    box-shadow var(--app-transition);
+}
+
+.dropzoneWell:hover {
+  border-color: var(--app-primary);
+  background: var(--app-primary-bg);
+}
+
+.dropzoneWell:focus-visible {
+  outline: 2px solid var(--app-primary);
+  outline-offset: 2px;
+}
+
+.dropzoneWellActive {
+  border-style: solid;
+  border-color: var(--app-primary);
+  background: var(--app-primary-bg);
+  box-shadow: inset 0 0 0 1px var(--app-primary);
+}
+
+.dropzoneWellCyan:hover {
+  border-color: var(--app-accent-cyan);
+  background: var(--app-accent-cyan-bg);
+}
+
+.dropzoneWellCyanActive {
+  border-style: solid;
+  border-color: var(--app-accent-cyan);
+  background: var(--app-accent-cyan-bg);
+  box-shadow: inset 0 0 0 1px var(--app-accent-cyan);
+}
+
+.dropzoneOrb {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 54px;
+  height: 54px;
+  border-radius: 16px;
+  background: var(--app-bg-container);
+  border: 1px solid var(--app-border);
+  box-shadow: var(--app-shadow-card);
+  color: var(--app-primary);
+  font-size: 24px;
+}
+
+.dropzoneOrbCyan {
+  color: var(--app-accent-cyan);
+}
+
+.dropzoneMainTitle {
+  font-size: 15.5px;
+  font-weight: 600;
+  color: var(--app-text);
+}
+
+.dropzoneSubHint {
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--app-text-2);
+  max-width: 56ch;
+}
+
+.dropzonePills {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.specBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--app-border);
+  background: var(--app-bg-container);
+  font-size: 11.5px;
+  color: var(--app-text-2);
+}
+
+.specBadgeMono {
+  font-family: var(--app-font-code);
+  font-weight: 600;
+  color: var(--app-text);
+}
+
+/* 实时字节遥测舱 */
+
+.telemetryPod {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 14px;
+  min-height: 248px;
+  padding: 26px 24px;
+  border-radius: var(--app-radius-xl);
+  border: 1px solid var(--app-primary-border);
+  background: var(--app-bg-subtle);
+}
+
+.telemetryPodAnalyzing {
+  border-color: var(--app-accent-cyan-border);
+  background: var(--app-accent-cyan-bg);
+}
+
+.telemetryTopRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.telemetryReadout {
+  font-family: var(--app-font-code);
+  font-variant-numeric: tabular-nums;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--app-text);
+}
+
+.telemetryPercent {
+  color: var(--app-primary);
+}
+
+.telemetryPercentCyan {
+  color: var(--app-accent-cyan);
+}
+
+.telemetryStatusCopy {
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1.5;
+  color: var(--app-text);
+}
+
+.telemetrySubCopy {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--app-text-2);
+}
+
+.telemetryFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+/* ---------------------------------------------------------------- 右栏：待传文件清单舱（Staging Manifest） */
+
+.quotaBox {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: var(--app-radius-lg);
+  border: 1px solid var(--app-border-2);
+  background: var(--app-bg-subtle);
+}
+
+.quotaBoxWarn {
+  border-color: var(--app-warning-border);
+  background: var(--app-warning-bg);
+}
+
+.quotaBoxError {
+  border-color: var(--app-error-border);
+  background: var(--app-error-bg);
+}
+
+.quotaHeader {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.quotaCount {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--app-text);
+}
+
+.quotaBytes {
+  font-family: var(--app-font-code);
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--app-text);
+}
+
+.quotaBytesWarn {
+  color: var(--app-warning);
+}
+
+.quotaBytesError {
+  color: var(--app-error);
+}
+
+.quotaTrack {
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--app-border-2);
+  overflow: hidden;
+}
+
+.quotaFill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--app-primary);
+  transition: width 200ms ease;
+}
+
+.quotaFillOk {
+  background: var(--app-success);
+}
+
+.quotaFillWarn {
+  background: var(--app-warning);
+}
+
+.quotaFillError {
+  background: var(--app-error);
+}
+
+.quotaHint {
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--app-text-3);
+}
+
+.quotaHintWarn {
+  color: var(--app-warning);
+  font-weight: 500;
+}
+
+.quotaHintError {
+  color: var(--app-error);
+  font-weight: 500;
+}
+
+/* 顶层目录折叠分组清单 */
+
+.groupList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 368px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.dirGroup {
+  border-radius: var(--app-radius);
+  border: 1px solid var(--app-border-2);
+  background: var(--app-bg-subtle);
+  overflow: hidden;
+}
+
+.dirGroupHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  background: var(--app-bg-container);
+}
+
+.dirToggleBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  flex: 1;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--app-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.dirToggleBtn:focus-visible {
+  outline: 2px solid var(--app-primary);
+  outline-offset: 2px;
+}
+
+.dirCaret {
+  font-size: 10px;
+  color: var(--app-text-3);
+  flex-shrink: 0;
+}
+
+.dirFolderIcon {
+  color: var(--app-primary);
+  font-size: 14px;
+  flex-shrink: 0;
+}
+
+.dirName {
+  font-family: var(--app-font-code);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--app-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dirMeta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.dirMetaText {
+  font-family: var(--app-font-code);
+  font-size: 11px;
+  color: var(--app-text-3);
+  white-space: nowrap;
+}
+
+.dirFilesBody {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--app-border-2);
+  padding: 4px 6px;
+  gap: 2px;
+}
+
+.fileRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 6px;
+  border-radius: var(--app-radius-sm);
+}
+
+.fileRow:hover {
+  background: var(--app-bg-hover);
+}
+
+.filePathWrap {
+  min-width: 0;
+  flex: 1;
+  font-size: 12px;
+  color: var(--app-text-2);
+}
+
+.fileRowRight {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.fileSize {
+  font-family: var(--app-font-code);
+  font-size: 11px;
+  color: var(--app-text-3);
+  white-space: nowrap;
+}
+
+.moreFilesBtn {
+  padding: 4px 8px;
+  border: 0;
+  background: transparent;
+  color: var(--app-primary);
+  font-size: 11.5px;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* ---------------------------------------------------------------- Step 2：顶部扫描遥测横幅 */
+
+.scanBanner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 14px 18px;
+  border-radius: var(--app-radius-xl);
+  border: 1px solid var(--app-border);
+  background: var(--app-bg-container);
+  box-shadow: var(--app-shadow-card);
+}
+
+.scanMetrics {
+  display: flex;
+  align-items: center;
+  gap: 12px 22px;
+  flex-wrap: wrap;
+}
+
+.scanMetricItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--app-text-2);
+}
+
+.scanMetricValue {
+  font-family: var(--app-font-code);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  font-size: 14px;
+  color: var(--app-text);
+}
+
+.scanRootPill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: var(--app-radius-sm);
+  border: 1px solid var(--app-primary-border);
+  background: var(--app-primary-bg);
+  font-family: var(--app-font-code);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--app-primary);
+}
+
+.scanDivider {
+  width: 1px;
+  height: 18px;
+  background: var(--app-border);
+}
+
+/* ---------------------------------------------------------------- Step 2：系统完整度矩阵工具栏与双视图 */
+
+.matrixToolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  flex-wrap: wrap;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--app-border-2);
+}
+
+.toolbarLeft {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.toolbarRight {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.cardsGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+/* 系统态势卡片（System Readiness Card） */
+
+.sysCard {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: var(--app-radius-lg);
+  border: 1px solid var(--app-border);
+  background: var(--app-bg-container);
+  transition:
+    border-color var(--app-transition),
+    background-color var(--app-transition),
+    box-shadow var(--app-transition);
+}
+
+.sysCardInteractive {
+  cursor: pointer;
+}
+
+.sysCardInteractive:hover {
+  border-color: var(--app-border-highlight);
+  background: var(--app-bg-elevated);
+  box-shadow: var(--app-shadow-card-hover);
+}
+
+.sysCardSelected {
+  border-color: var(--app-primary);
+  background: var(--app-primary-bg);
+}
+
+.sysCardSelectedViolet {
+  border-color: var(--app-violet);
+  background: var(--app-violet-bg);
+}
+
+.sysCardDisabled {
+  opacity: 0.58;
+  background: var(--app-bg-subtle);
+  cursor: not-allowed;
+}
+
+.sysCardTop {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.sysCardIdentity {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+}
+
+.sysCardNames {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.sysDisplayName {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--app-text);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sysKeyMono {
+  font-family: var(--app-font-code);
+  font-size: 11.5px;
+  color: var(--app-text-3);
+}
+
+/* 周期与模式语义胶囊 */
+
+.periodBadge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.periodCobalt {
+  background: var(--app-bg-container);
+  border: 1px solid var(--app-primary-border);
+  color: var(--app-primary);
+}
+
+.periodViolet {
+  background: var(--app-violet-bg);
+  border: 1px solid var(--app-violet-border);
+  color: var(--app-violet);
+}
+
+.periodCyan {
+  background: var(--app-accent-cyan-bg);
+  border: 1px solid var(--app-accent-cyan-border);
+  color: var(--app-accent-cyan);
+}
+
+/* 卡片中部完整度区域 */
+
+.sysCardMeterBox {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: var(--app-radius);
+  border: 1px solid var(--app-border-2);
+  background: var(--app-bg-container);
+}
+
+.sysCardMeterCyan {
+  border-color: var(--app-accent-cyan-border);
+  background: var(--app-accent-cyan-bg);
+}
+
+.unconfiguredBanner {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+}
+
+.unconfiguredTitle {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--app-accent-cyan);
+}
+
+.unconfiguredCount {
+  font-family: var(--app-font-code);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.unconfiguredHint {
+  font-size: 11.5px;
+  color: var(--app-text-2);
+}
+
+.stateLabelOk {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--app-success);
+  white-space: nowrap;
+}
+
+.stateLabelWarn {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--app-warning);
+  white-space: nowrap;
+}
+
+.stateLabelMuted {
+  font-size: 12px;
+  color: var(--app-text-3);
+  white-space: nowrap;
+}
+
+/* 琥珀色缺失设备警示栏（卡片内展开 + 一键复制） */
+
+.missingAlertBox {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: var(--app-radius);
+  border: 1px solid var(--app-warning-border);
+  background: var(--app-warning-bg);
+}
+
+.missingAlertHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.missingAlertTitle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--app-warning);
+}
+
+.missingAlertActions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.expandToggleBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px;
+  border-radius: var(--app-radius-sm);
+  border: 0;
+  background: transparent;
+  color: var(--app-warning);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.expandToggleBtn:hover {
+  background: var(--app-bg-container);
+}
+
+.hostChipGrid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding-top: 4px;
+  border-top: 1px dashed var(--app-warning-border);
+}
+
+.hostChip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: var(--app-radius-sm);
+  border: 1px solid var(--app-warning-border);
+  background: var(--app-bg-container);
+  font-family: var(--app-font-code);
+  font-size: 11.5px;
+  color: var(--app-text);
+}
+
+.sysCardFooter {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding-top: 6px;
+  border-top: 1px solid var(--app-border-2);
+  min-width: 0;
+  font-size: 11.5px;
+  color: var(--app-text-2);
+}
+
+.rowMuted {
+  opacity: 0.55;
+}
+
+.popoverMissingWrap {
+  max-width: 340px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.popoverHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--app-text);
+}
+
+/* ---------------------------------------------------------------- 右栏：生成编排舱（Orchestrator） */
+
+.statPairGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.miniStatBox {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 10px 12px;
+  border-radius: var(--app-radius);
+  border: 1px solid var(--app-border-2);
+  background: var(--app-bg-subtle);
+}
+
+.miniStatLabel {
+  font-size: 11.5px;
+  color: var(--app-text-3);
+}
+
+.miniStatValue {
+  font-family: var(--app-font-code);
+  font-variant-numeric: tabular-nums;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--app-text);
+}
+
+.miniStatUnit {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--app-text-3);
+  margin-left: 3px;
+}
+
+.fieldBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.fieldLabelRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.fieldLabel {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--app-text);
+}
+
+.fieldSubHint {
+  font-size: 11.5px;
+  color: var(--app-text-3);
+}
+
+.datePills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.datePill {
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--app-border);
+  background: var(--app-bg-subtle);
+  color: var(--app-text-2);
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    border-color var(--app-transition),
+    background-color var(--app-transition),
+    color var(--app-transition);
+}
+
+.datePill:hover {
+  border-color: var(--app-primary);
+  color: var(--app-primary);
+}
+
+.datePillActive {
+  border-color: var(--app-primary);
+  background: var(--app-primary-bg);
+  color: var(--app-primary);
+  font-weight: 600;
+}
+
+.docxPreviewList {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 256px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.docxPreviewItem {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 10px;
+  border-radius: var(--app-radius);
+  border: 1px solid var(--app-border-2);
+  background: var(--app-bg-subtle);
+  min-width: 0;
+}
+
+.docxPreviewName {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--app-text);
+}
+
+.docxPreviewMeta {
+  font-family: var(--app-font-code);
+  font-size: 11px;
+  color: var(--app-text-3);
+  white-space: nowrap;
+}
+
+/* ---------------------------------------------------------------- 引擎二：动态巡检严格批次 2.0 */
+
+.systemSelectBox {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.fullWidthControl {
+  width: 100%;
+}
+
+.selectedSysBanner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 8px 12px;
+  border-radius: var(--app-radius);
+  border: 1px solid var(--app-accent-cyan-border);
+  background: var(--app-accent-cyan-bg);
+  font-size: 12px;
+  color: var(--app-text);
+}
+
+.diagnosticPanel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px;
+  border-radius: var(--app-radius-lg);
+  border: 1px solid var(--app-border);
+  background: var(--app-bg-subtle);
+}
+
+.diagnosticPanelValid {
+  border-color: var(--app-success-border);
+}
+
+.diagnosticPanelInvalid {
+  border-color: var(--app-error-border);
+}
+
+.diagnosticHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.diagnosticMetaGroup {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.issueList {
+  margin: 0;
+  padding: 10px 12px;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  border-radius: var(--app-radius);
+  border: 1px solid var(--app-error-border);
+  background: var(--app-error-bg);
+}
+
+.issueItem {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--app-error);
+}
+
+.issueIndex {
+  font-family: var(--app-font-code);
+  font-size: 11px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.deviceDiagList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.deviceDiagRow {
+  display: grid;
+  grid-template-columns: minmax(140px, 1.2fr) minmax(160px, 1.6fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 12px;
+  border-radius: var(--app-radius);
+  border: 1px solid var(--app-border-2);
+  background: var(--app-bg-container);
+}
+
+.deviceDiagRowError {
+  border-color: var(--app-error-border);
+}
+
+.deviceCmdMeter {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.deviceCmdCount {
+  font-family: var(--app-font-code);
+  font-size: 12px;
+  color: var(--app-text-2);
+}
+
+.lockedQueueList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 280px;
+  overflow-y: auto;
+}
+
+.lockedBatchCard {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--app-radius);
+  border: 1px solid var(--app-accent-cyan-border);
+  background: var(--app-accent-cyan-bg);
+}
+
+.lockedBatchLeft {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+}
+
+.lockedBatchInfo {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.lockedBatchTitle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--app-text);
+}
+
+.lockedBatchSub {
+  font-family: var(--app-font-code);
+  font-size: 11.5px;
+  color: var(--app-text-2);
+}
+
+/* ---------------------------------------------------------------- 响应式断点（1200 / 900 / 640） */
+
+@media (max-width: 1200px) {
+  .workbenchGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .sideCol {
+    position: static;
+  }
+
+  .engineSwitcher {
+    grid-template-columns: repeat(2, minmax(200px, 1fr));
+    width: 100%;
+  }
+}
+
+@media (max-width: 900px) {
+  .stepperTrack {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .cardsGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .deviceDiagRow {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .heroShell {
+    padding: 16px;
+  }
+
+  .engineSwitcher {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .modeSwitchGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

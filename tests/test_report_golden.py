@@ -67,8 +67,8 @@ def test_audit_log_unchanged(generated: Path):
 
 
 def test_all_systems_generated(generated: Path):
-    """9 个系统全部产出报告——防止某个系统静默失败。"""
-    assert len(fingerprints_of(generated)) == 9
+    """10 个系统全部产出报告——防止某个系统静默失败。"""
+    assert len(fingerprints_of(generated)) == 10
 
 
 @pytest.mark.parametrize("subset", [{"TOC"}, {"GPRS", "SMS"}])

@@ -36,6 +36,7 @@ def build_locked_system_config(locked: dict[str, Any]) -> dict[str, dict[str, An
             "hosts": {str(item["order"]): item["name"] for item in snapshot["devices"]},
             "devices": snapshot["devices"],
             "is_english_name": bool(snapshot.get("is_english_name", False)),
+            "monthly": bool(snapshot.get("monthly", False)),
             "non_command_rules": snapshot.get("non_command_rules", []),
         }
     }

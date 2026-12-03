@@ -47,7 +47,7 @@ STATUS_LABELS = {
     "completed": "已完成",
     "failed": "失败",
 }
-SYSTEM_DIR_NAMES = ("TOC", "TOB", "NM1", "NM2", "NM3", "Softswitch", "SMS", "GPRS", "IntelligentNet")
+SYSTEM_DIR_NAMES = ("TOC", "TOB", "5GTob月巡检", "NM1", "NM2", "NM3", "Softswitch", "SMS", "GPRS", "IntelligentNet")
 
 
 LOCAL_MODE = os.getenv("LOCAL_MODE", "false").lower() == "true"

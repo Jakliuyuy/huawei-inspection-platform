@@ -57,9 +57,11 @@ def bootstrap_from_legacy() -> None:
             try:
                 snapshot = parse_template(template_copy, system_key=key, display_name=info.get("display_name", key))
                 for device in snapshot["devices"]:
-                    configured_name = info.get("hosts", {}).get(str(device["order"]))
+                    table_key = str(device["table_index"] + 1) if isinstance(device.get("table_index"), int) else str(device["order"])
+                    configured_name = info.get("hosts", {}).get(table_key)
                     if configured_name: device["name"] = configured_name
                 snapshot["is_english_name"] = bool(info.get("is_english_name", False))
+                snapshot["monthly"] = bool(info.get("monthly", False))
                 validate_snapshot(snapshot)
             except (HTTPException, OSError, ValueError):
                 snapshot = _legacy_snapshot(key, info)

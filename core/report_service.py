@@ -79,6 +79,16 @@ GPRS_CONTACT_MARKERS = {
     "费泽庆",
     "李诚-13648914080",
 }
+# 月巡检报告文件名里 display_name 与日期之间的固定后缀（单一真相，预览与生成共用）
+MONTHLY_REPORT_NAME_SUFFIX = " 交换机设备月巡检报告"
+
+
+def report_file_name(sys_key: str, sys_info: dict, target_date: str) -> str:
+    """报告文件名。预览里 {date} 由前端替换，真相只在这一个函数。"""
+    stem = sys_key if sys_info.get("is_english_name") else sys_info["display_name"]
+    if sys_info.get("monthly"):
+        return f"{stem}{MONTHLY_REPORT_NAME_SUFFIX}{target_date}.docx"
+    return f"{stem}{target_date}日巡检报告.docx"
 
 
 @dataclass
@@ -120,7 +130,7 @@ class LogObject:
         stem = path.stem
         parts = stem.split("_")
         prefix = parts[0].upper() if parts else ""
-        is_sys_prefix = any(key.upper() in prefix for key in list(all_config.keys()) + ["NETMGMT", "NM", "SMS", "GPRS"])
+        is_sys_prefix = any(key.upper() in prefix for key in list(all_config.keys()) + ["NETMGMT", "NM", "SMS", "GPRS", "CONFIG"])
         self.file_subject = (parts[1] if len(parts) >= 2 and is_sys_prefix else parts[0]).lower()
 
     def _read_safe(self, path: Path) -> str:
@@ -333,6 +343,60 @@ def find_match(log_pool: list[LogObject], target_ip: str, template_host: str, co
     return None, ""
 
 
+def fill_monthly_device_tables(doc, sys_info, log_pool, audit_lines, sys_key: str) -> None:
+    """月巡检报告（西藏移动5GToB（华为））专用填充。
+
+    模板布局：信息表（无 设备名称 列）跳过；每台设备一张表，表头行形如
+    [设备型号, CE8861, 设备名称, <host>, 设备IP, <ip>]，数据行形如
+    [巡检类别, 巡检项, 巡检命令, <巡检结果>, 正常, 正常]。
+    """
+    for index, table in enumerate(doc.tables, 1):
+        if not table.rows:
+            continue
+        header_cells = table.rows[0].cells
+        header_texts = [cell.text.strip() for cell in header_cells]
+        if "设备名称" not in header_texts:
+            continue
+
+        target_ip = ""
+        template_host = ""
+        for i, cell in enumerate(header_cells):
+            label = cell.text.strip()
+            if label not in ("设备名称", "设备IP") or i + 1 >= len(header_cells):
+                continue
+            value = header_cells[i + 1].text.strip()
+            if label == "设备名称":
+                template_host = value
+            else:
+                target_ip = value
+
+        config_host = sys_info.get("hosts", {}).get(str(index), "")
+        log, reason = find_match(log_pool, target_ip, template_host, config_host)
+        if not log:
+            audit_lines.append(f"× [{index:02d}] 匹配失败 (IP:{target_ip}, Host:{template_host or config_host})")
+            continue
+        audit_lines.append(f"√ [{index:02d}] 命中 {log.filename} via {reason}")
+
+        for row in table.rows[2:]:
+            cells = row.cells
+            if len(cells) < 4:
+                continue
+            wanted = cells[2].text.strip() or cells[1].text.strip()
+            if not wanted:
+                continue
+            engine.set_cell_text(
+                cells[3],
+                engine.select_command_output(
+                    log.sections,
+                    wanted,
+                    log.norm_cache,
+                    system_key=sys_key,
+                    template_host=template_host,
+                    target_ip=target_ip,
+                ),
+            )
+
+
 def process_system(
     sys_key: str,
     sys_info: dict,
@@ -372,12 +436,26 @@ def process_system(
             safe_update_paragraph(paragraph, f"{sys_info['display_name']}{target_date}日巡检报告")
         elif RE_DATE.search(text):
             safe_update_paragraph(paragraph, RE_DATE.sub(target_date, text))
+        elif sys_key == "5GTob月巡检" and "月巡检报告" in text:
+            safe_update_paragraph(paragraph, f"{text}{target_date}")
 
     dynamic_devices = {
         device.get("table_index"): device
         for device in sys_info.get("devices", [])
         if isinstance(device.get("table_index"), int)
     }
+
+    if sys_key == "5GTob月巡检" and not dynamic_devices:
+        fill_monthly_device_tables(doc, sys_info, log_pool, audit_lines, sys_key)
+        file_name = report_file_name(sys_key, sys_info, target_date)
+        output_path = output_dir / file_name
+        try:
+            doc.save(output_path)
+        except OSError as error:
+            audit_lines.append(f"× {sys_key}: 报告保存失败 {file_name} ({error})")
+            return audit_lines, generated_files
+        generated_files.append(str(output_path))
+        return audit_lines, generated_files
 
     for index, table in enumerate(doc.tables, 1):
         dynamic_device = dynamic_devices.get(index - 1) if dynamic_devices else None
@@ -498,7 +576,7 @@ def process_system(
     if sys_key == "GPRS":
         ensure_gprs_contacts(doc)
 
-    file_name = f"{(sys_key if sys_info.get('is_english_name') else sys_info['display_name'])}{target_date}日巡检报告.docx"
+    file_name = report_file_name(sys_key, sys_info, target_date)
     output_path = output_dir / file_name
     try:
         doc.save(output_path)

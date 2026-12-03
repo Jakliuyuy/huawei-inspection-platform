@@ -194,7 +194,7 @@ def test_upload_preview_contract(upload_preview):
         "suggested_report_date", "systems",
     }
     by_key = {s["key"]: s for s in upload_preview["systems"]}
-    assert set(by_key) == {"TOC", "TOB", "GPRS", "Softswitch", "SMS", "IntelligentNet", "NM1", "NM2", "NM3"}
+    assert set(by_key) == {"TOC", "TOB", "5GTob月巡检", "GPRS", "Softswitch", "SMS", "IntelligentNet", "NM1", "NM2", "NM3"}
     assert set(by_key["TOC"]) >= {
         "key", "display_name", "expected", "actual", "missing", "has_logs", "output_name_template",
     }
@@ -209,19 +209,40 @@ def test_upload_preview_is_refetchable(admin, upload_preview):
     assert r.json()["upload_id"] == upload_preview["upload_id"]
 
 
+def test_loose_logs_in_zip_are_sorted_into_system_dir(admin):
+    """zip 里散落的 Config_* 日志（无系统子目录）也能归属到 5GTob月巡检。"""
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as zf:
+        zf.writestr(
+            "2026-07-31/Collection_summary_20260731_203310.log",
+            "Collection started\n",
+        )
+        zf.writestr(
+            "2026-07-31/Config_JZ-5GTOB-EOR-01_10.237.1.98_20260731_203310.log",
+            "<JZ-5GTOB-EOR-01>display version\nHuawei VRP\n",
+        )
+    r = admin.post("/api/uploads", files={"files": ("2026-07-31.zip", buf.getvalue(), "application/zip")})
+    assert r.status_code == 200, r.text
+    by_key = {s["key"]: s for s in r.json()["systems"]}
+    stat = by_key["5GTob月巡检"]
+    assert stat["actual"] == 1 and stat["has_logs"] is True
+    # summary 不算设备日志，不能污染计数
+    assert sum(s["actual"] for s in r.json()["systems"]) == 1
+
+
 def test_upload_is_owner_scoped(plain_user, upload_preview):
     assert plain_user.get(f"/api/uploads/{upload_preview['upload_id']}").status_code == 404
 
 
 def test_systems_listing(admin):
     body = admin.get("/api/systems").json()
-    assert len(body["systems"]) == 9
+    assert len(body["systems"]) == 10
     assert set(body["systems"][0]) >= {"key", "display_name", "host_count", "output_name_template"}
 
 
 def test_legacy_systems_bootstrap_as_drafts(admin):
     body = admin.get("/api/admin/inspection-systems").json()
-    assert len(body["systems"]) == 9
+    assert len(body["systems"]) == 10
     assert {item["status"] for item in body["systems"]} == {"draft"}
     system = body["systems"][0]
     versions = admin.get(f"/api/admin/inspection-systems/{system['id']}/versions").json()["versions"]

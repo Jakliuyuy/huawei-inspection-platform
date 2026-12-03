@@ -109,6 +109,18 @@
       "20": "YLWGCE02-HW"
     }
   },
+  "5GTob月巡检": {
+    "display_name": "西藏移动5GToB（华为）",
+    "template": "西藏移动5GToB（华为） 交换机设备月巡检报告20230330.docx",
+    "monthly": true,
+    "recipients": ["xiangkun@xz.chinamobile.com", "tangjin@xz.chinamobile.com"],
+    "hosts": {
+      "4": "JZ-5GToB-EOR-01",
+      "5": "JZ-5GToB-EOR-02",
+      "6": "LW-5GToB-EOR-03",
+      "7": "LW-5GToB-EOR-04"
+    }
+  },
   "IntelligentNet": {
     "display_name": "智能网络设备",
     "template": "IntelligentNet_Template.docx",

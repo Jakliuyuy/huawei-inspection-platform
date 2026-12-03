@@ -22,7 +22,7 @@ from pathlib import Path
 from backend.config import config, now_local
 from backend.db import db_connect
 from core.log_layout import SystemStat, detect_log_root, preview_system_stats
-from core.report_service import load_config
+from core.report_service import load_config, report_file_name
 
 STAGING_DIRNAME = "_staging"
 SESSION_TTL_HOURS = 2
@@ -71,11 +71,10 @@ class UploadPreview:
 def output_name_template(sys_key: str, info: dict) -> str:
     """报告文件名模板，{date} 由前端替换。
 
-    命名规则的真相在 core/report_service.process_system；前端不要复刻，
-    否则规则一变前端预览就骗人。
+    命名规则的真相在 core.report_service.report_file_name（生成与预览共用），
+    前端不要复刻，否则规则一变前端预览就骗人。
     """
-    stem = sys_key if info.get("is_english_name") else info.get("display_name", sys_key)
-    return f"{stem}{{date}}日巡检报告.docx"
+    return report_file_name(sys_key, info, "{date}")
 
 
 def infer_report_date(log_root: Path) -> str:

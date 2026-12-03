@@ -55,7 +55,9 @@ def get_system_recipients_for_file(
     system_keys: Optional[list[str]] = None,
 ) -> list[str]:
     if system_keys is None:
-        system_keys = ("TOC", "TOB", "GPRS", "SMS", "Softswitch", "IntelligentNet", "NM1", "NM2", "NM3")
+        # 5GTob月巡检 必须排在 TOB 前面：它的文件名含 "5GToB"/"TOB"，
+        # 且收件人与 TOB 不同，先命中者先得。
+        system_keys = ("5GTob月巡检", "TOC", "TOB", "GPRS", "SMS", "Softswitch", "IntelligentNet", "NM1", "NM2", "NM3")
     config = _load_config(config_path)
     name_upper = file_name.upper().replace(".DOCX", "").replace(".DOC", "")
     for sys_key in system_keys:

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+from contextlib import contextmanager
 import secrets
 import sqlite3
 
@@ -51,6 +53,7 @@ CREATE TABLE IF NOT EXISTS jobs (
     finished_at TEXT,
     error_message TEXT,
     generated_files TEXT NOT NULL DEFAULT '[]',
+    audit_summary TEXT,
     FOREIGN KEY (user_id) REFERENCES users (id)
 );
 
@@ -173,6 +176,7 @@ ADDED_COLUMNS: dict[str, list[tuple[str, str]]] = {
         ("selected_systems", "TEXT"),
         ("log_batch_id", "TEXT"),
         ("locked_versions", "TEXT"),
+        ("audit_summary", "TEXT"),
     ],
 }
 
@@ -206,32 +210,40 @@ def db_connect() -> sqlite3.Connection:
     return conn
 
 
+@contextmanager
+def db_session() -> Iterator[sqlite3.Connection]:
+    conn = db_connect()
+    try:
+        yield conn
+    finally:
+        conn.close()
+
+
 def initialize_database() -> None:
     ensure_dirs()
-    conn = db_connect()
-    with conn:
-        conn.executescript(SCHEMA)
-        _add_missing_columns(conn)
-        user_count = conn.execute("SELECT COUNT(*) FROM users").fetchone()[0]
-        if user_count == 0:
-            conn.execute(
-                "INSERT INTO users (username, password_hash, is_admin, created_at) VALUES (?, ?, 1, ?)",
-                (config.default_admin_username, hash_password(config.default_admin_password), now_local().isoformat()),
-            )
-        if config.local_mode and conn.execute(
-            "SELECT id FROM users WHERE username = ?", (LOCAL_USERNAME,)
-        ).fetchone() is None:
-            # 本地模式免登录，但仍需一行真实用户承接 jobs.user_id 的外键
-            conn.execute(
-                "INSERT INTO users (username, password_hash, is_admin, created_at) VALUES (?, ?, 1, ?)",
-                (LOCAL_USERNAME, hash_password(secrets.token_urlsafe(32)), now_local().isoformat()),
-            )
-        if conn.execute("SELECT id FROM announcements WHERE id = 1").fetchone() is None:
-            conn.execute(
-                "INSERT INTO announcements (id, content, updated_at, updated_by) VALUES (1, ?, ?, ?)",
-                ("系统已部署，可开始上传巡检日志生成报告。", now_local().isoformat(), "system"),
-            )
-    conn.close()
+    with db_session() as conn:
+        with conn:
+            conn.executescript(SCHEMA)
+            _add_missing_columns(conn)
+            user_count = conn.execute("SELECT COUNT(*) FROM users").fetchone()[0]
+            if user_count == 0:
+                conn.execute(
+                    "INSERT INTO users (username, password_hash, is_admin, created_at) VALUES (?, ?, 1, ?)",
+                    (config.default_admin_username, hash_password(config.default_admin_password), now_local().isoformat()),
+                )
+            if config.local_mode and conn.execute(
+                "SELECT id FROM users WHERE username = ?", (LOCAL_USERNAME,)
+            ).fetchone() is None:
+                # 本地模式免登录，但仍需一行真实用户承接 jobs.user_id 的外键
+                conn.execute(
+                    "INSERT INTO users (username, password_hash, is_admin, created_at) VALUES (?, ?, 1, ?)",
+                    (LOCAL_USERNAME, hash_password(secrets.token_urlsafe(32)), now_local().isoformat()),
+                )
+            if conn.execute("SELECT id FROM announcements WHERE id = 1").fetchone() is None:
+                conn.execute(
+                    "INSERT INTO announcements (id, content, updated_at, updated_by) VALUES (1, ?, ?, ?)",
+                    ("系统已部署，可开始上传巡检日志生成报告。", now_local().isoformat(), "system"),
+                )
 
 
 def cleanup_expired_data() -> None:

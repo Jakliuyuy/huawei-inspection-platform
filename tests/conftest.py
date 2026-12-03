@@ -17,7 +17,7 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
 
-# 真实巡检日志语料：139 个设备日志，9 个系统。
+# 真实巡检日志语料：139 个设备日志，10 个系统。
 # 这是仓库外的本地数据，缺失时相关用例整体跳过而不是失败。
 REAL_LOG_ROOT = REPO_ROOT.parent / ".temp_extracted" / "2026-7-24" / "2026-7-24"
 

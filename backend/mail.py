@@ -25,6 +25,8 @@ def _extract_system_short(file_name: str) -> str:
         return "TOC"
     if file_name.startswith("TOB"):
         return "TOB"
+    if "西藏移动5GToB" in file_name:
+        return "西藏5GToB"
     if file_name.startswith("GPRS"):
         return "GPRS"
     if "短信" in file_name:

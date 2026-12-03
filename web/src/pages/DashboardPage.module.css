@@ -1,0 +1,577 @@
+/* 巡检态势工作台样式（Design System 2.0）—— 100% var(--app-*)、零 Hex、零 .ant-* 穿透 */
+
+.pageStack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* ---------------------------------------------------------------- 顶部指挥横幅 */
+
+.commandBanner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 18px 22px;
+  border-radius: var(--app-radius-lg);
+  border: 1px solid var(--app-border);
+  background: var(--app-bg-container);
+  box-shadow: var(--app-shadow-card);
+}
+
+.bannerMain {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 240px;
+}
+
+.bannerTitleRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.bannerTitle {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+  color: var(--app-text);
+}
+
+.syncBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--app-border-2);
+  background: var(--app-bg-subtle);
+  font-family: var(--app-font-code);
+  font-size: 11.5px;
+  color: var(--app-text-3);
+}
+
+.bannerSummary {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--app-text-2);
+}
+
+.bannerMono {
+  font-family: var(--app-font-code);
+  font-weight: 600;
+  color: var(--app-text);
+}
+
+.bannerActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* ---------------------------------------------------------------- 可记忆系统公告条 */
+
+.announcementBar {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 12px 16px;
+  border-radius: var(--app-radius-lg);
+  border: 1px solid var(--app-primary-border);
+  background: var(--app-primary-bg);
+}
+
+.announcementContent {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+}
+
+.announcementIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--app-radius-sm);
+  background: var(--app-bg-container);
+  border: 1px solid var(--app-primary-border);
+  color: var(--app-primary);
+  font-size: 13px;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.announcementBody {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.announcementLabel {
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--app-primary);
+}
+
+.announcementText {
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--app-text);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.announcementDismiss {
+  flex-shrink: 0;
+}
+
+.announcementTrigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 11px;
+  height: 32px;
+  border-radius: 999px;
+  border: 1px solid var(--app-primary-border);
+  background: var(--app-primary-bg);
+  color: var(--app-primary);
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background-color var(--app-transition),
+    border-color var(--app-transition);
+}
+
+.announcementTrigger:hover {
+  border-color: var(--app-primary);
+  background: var(--app-bg-elevated);
+}
+
+.announcementTrigger:focus-visible {
+  outline: 2px solid var(--app-primary);
+  outline-offset: 2px;
+}
+
+/* ---------------------------------------------------------------- 四维 Bento 指标矩阵 */
+
+.bentoGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+@media (max-width: 1100px) {
+  .bentoGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 576px) {
+  .bentoGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.activePulseIcon {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ---------------------------------------------------------------- 活动任务实时监控舱 */
+
+.spotlightSection {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 18px;
+  border-radius: var(--app-radius-lg);
+  border: 1px solid var(--app-accent-cyan-border);
+  background: var(--app-accent-cyan-bg);
+}
+
+.spotlightHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.spotlightTitleGroup {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--app-text);
+}
+
+.spotlightDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--app-accent-cyan);
+  box-shadow: 0 0 0 3px var(--app-accent-cyan-border);
+}
+
+.spotlightCount {
+  font-family: var(--app-font-code);
+  font-size: 12px;
+  color: var(--app-accent-cyan);
+}
+
+.spotlightList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.spotlightCard {
+  display: grid;
+  grid-template-columns: minmax(240px, 1.3fr) minmax(220px, 1.6fr) auto;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 16px;
+  border-radius: var(--app-radius);
+  border: 1px solid var(--app-border);
+  background: var(--app-bg-container);
+  box-shadow: var(--app-shadow-card);
+  transition:
+    border-color var(--app-transition),
+    box-shadow var(--app-transition);
+}
+
+.spotlightCard:hover {
+  border-color: var(--app-accent-cyan);
+  box-shadow: var(--app-shadow-card-hover);
+}
+
+@media (max-width: 960px) {
+  .spotlightCard {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+}
+
+.spotlightIdentity {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.spotlightIdRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.spotlightJobLink {
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--app-primary);
+  font-family: var(--app-font-code);
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+}
+
+.spotlightJobLink:hover {
+  color: var(--app-primary-hover);
+  text-decoration: underline;
+}
+
+.spotlightProgressWrap {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.spotlightDetail {
+  font-size: 12px;
+  color: var(--app-text-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.spotlightRight {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.elapsedPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--app-bg-subtle);
+  border: 1px solid var(--app-border-2);
+  font-family: var(--app-font-code);
+  font-size: 12px;
+  color: var(--app-text-2);
+}
+
+/* ---------------------------------------------------------------- 任务流水工作台 */
+
+.workbenchCard {
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--app-radius-lg);
+  border: 1px solid var(--app-border);
+  background: var(--app-bg-container);
+  box-shadow: var(--app-shadow-card);
+  overflow: hidden;
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--app-border-2);
+  background: var(--app-bg-subtle);
+}
+
+.toolbarLeft {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.toolbarRight {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.searchInput {
+  width: 280px;
+  max-width: 100%;
+}
+
+.segLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.segCount {
+  font-family: var(--app-font-code);
+  font-size: 11.5px;
+  color: var(--app-text-3);
+}
+
+.tableContainer {
+  padding: 0;
+}
+
+/* ---------------------------------------------------------------- 表格高密度单元格 */
+
+.idCell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+}
+
+.idLinkBtn {
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--app-primary);
+  font-family: var(--app-font-code);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+  line-height: 1.35;
+}
+
+.idLinkBtn:hover {
+  color: var(--app-primary-hover);
+  text-decoration: underline;
+}
+
+.idLinkBtn:focus-visible {
+  outline: 2px solid var(--app-primary);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
+.dateSubtle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--app-font-code);
+  font-size: 11.5px;
+  color: var(--app-text-3);
+}
+
+.scopeGroup {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.scopePill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: var(--app-radius-sm);
+  border: 1px solid var(--app-border-2);
+  background: var(--app-bg-subtle);
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--app-text-2);
+  max-width: 176px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.scopePillAll {
+  border-color: var(--app-primary-border);
+  background: var(--app-primary-bg);
+  color: var(--app-primary);
+  font-weight: 500;
+}
+
+.scopePillMonthly {
+  border-color: var(--app-violet-border);
+  background: var(--app-violet-bg);
+  color: var(--app-violet);
+}
+
+.scopePillLocked {
+  border-color: var(--app-accent-cyan-border);
+  background: var(--app-accent-cyan-bg);
+  color: var(--app-accent-cyan);
+}
+
+.versionTag {
+  font-family: var(--app-font-code);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.scopeMorePill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--app-border);
+  background: var(--app-bg-subtle);
+  font-family: var(--app-font-code);
+  font-size: 11.5px;
+  color: var(--app-text-2);
+  cursor: default;
+}
+
+.progressCell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 150px;
+}
+
+.progressDetail {
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--app-text-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 210px;
+}
+
+.progressDetailError {
+  color: var(--app-error);
+}
+
+.deliverableBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--app-border-2);
+  background: var(--app-bg-subtle);
+  font-family: var(--app-font-code);
+  font-size: 12px;
+  color: var(--app-text-2);
+}
+
+.deliverableReady {
+  border-color: var(--app-success-border);
+  background: var(--app-success-bg);
+  color: var(--app-success);
+  font-weight: 600;
+}
+
+.timingCell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.timingMeta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--app-text-3);
+}
+
+.durationCode {
+  font-family: var(--app-font-code);
+  color: var(--app-text-2);
+}
+
+.operatorBadge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 6px;
+  border-radius: var(--app-radius-sm);
+  background: var(--app-bg-subtle);
+  border: 1px solid var(--app-border-2);
+  font-size: 11.5px;
+  color: var(--app-text-2);
+}
+
+.rowActions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}

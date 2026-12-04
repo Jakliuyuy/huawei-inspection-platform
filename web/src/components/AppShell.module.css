@@ -634,3 +634,9 @@
     display: none;
   }
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .pulseHalo {
+    animation: none;
+  }
+}

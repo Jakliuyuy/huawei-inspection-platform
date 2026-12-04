@@ -18,7 +18,6 @@ import {
   Button,
   Form,
   Input,
-  Popconfirm,
   Table,
   Tag,
   Tooltip,
@@ -165,6 +164,7 @@ export function UserManagementSection({
   onDeleteUser: (user: User) => void | Promise<void>
   onAnnouncementSaved: (content: string) => void
 }) {
+  const { modal } = AntApp.useApp()
   const [keyword, setKeyword] = useState('')
   const [busyAction, setBusyAction] = useState<string | null>(null)
 
@@ -195,6 +195,60 @@ export function UserManagementSection({
     } finally {
       setBusyAction((prev) => (prev === key ? null : prev))
     }
+  }
+
+  const handleConfirmRole = (record: User) => {
+    const nextIsAdmin = !record.is_admin
+    modal.confirm({
+      title: record.is_admin
+        ? `确认将「${record.username}」降为普通用户？`
+        : `确认将「${record.username}」设为管理员？`,
+      content: record.is_admin
+        ? '降权后该账号将无法访问系统治理中心与 SMTP / 白名单配置。'
+        : '升级后该账号将获得全部治理配置、用户管理与安全审计权限。',
+      okText: '确认变更',
+      cancelText: '取消',
+      centered: true,
+      onOk: async () => {
+        await runAction(`${record.id}:role`, () =>
+          onToggleRole(record, nextIsAdmin),
+        )
+      },
+    })
+  }
+
+  const handleConfirmStatus = (record: User, isActive: boolean) => {
+    modal.confirm({
+      title: isActive
+        ? `确认停用账号「${record.username}」？`
+        : `确认重新启用账号「${record.username}」？`,
+      content: isActive
+        ? '停用后该账号将被立即强制下线且无法登录。'
+        : '启用后该账号可立即使用原凭据恢复登录。',
+      okText: isActive ? '确认停用' : '确认启用',
+      cancelText: '取消',
+      centered: true,
+      okButtonProps: isActive ? { danger: true } : undefined,
+      onOk: async () => {
+        await runAction(`${record.id}:status`, () =>
+          onToggleStatus(record, !isActive),
+        )
+      },
+    })
+  }
+
+  const handleConfirmDelete = (record: User) => {
+    modal.confirm({
+      title: `确认永久删除账号「${record.username}」？`,
+      content: '删除操作不可撤销，该账号的所有在线会话与暂存数据将被一并清理。',
+      okText: '确认删除',
+      cancelText: '取消',
+      centered: true,
+      okButtonProps: { danger: true },
+      onOk: async () => {
+        await runAction(`${record.id}:delete`, () => onDeleteUser(record))
+      },
+    })
   }
 
   const columns: ColumnsType<User> = [
@@ -316,34 +370,15 @@ export function UserManagementSection({
                 </span>
               </Tooltip>
             ) : (
-              <Popconfirm
-                title={
-                  record.is_admin
-                    ? `确认将「${record.username}」降为普通用户？`
-                    : `确认将「${record.username}」设为管理员？`
-                }
-                description={
-                  record.is_admin
-                    ? '降权后该账号将无法访问系统治理中心与 SMTP / 白名单配置。'
-                    : '升级后该账号将获得全部治理配置、用户管理与安全审计权限。'
-                }
-                okText="确认变更"
-                cancelText="取消"
-                onConfirm={() =>
-                  void runAction(roleActionKey, () =>
-                    onToggleRole(record, !record.is_admin),
-                  )
-                }
+              <Button
+                type="link"
+                size="small"
+                icon={<SwapOutlined />}
+                loading={busyAction === roleActionKey}
+                onClick={() => handleConfirmRole(record)}
               >
-                <Button
-                  type="link"
-                  size="small"
-                  icon={<SwapOutlined />}
-                  loading={busyAction === roleActionKey}
-                >
-                  {record.is_admin ? '降为普通用户' : '设为管理员'}
-                </Button>
-              </Popconfirm>
+                {record.is_admin ? '降为普通用户' : '设为管理员'}
+              </Button>
             )}
 
             {statusDisabledReason ? (
@@ -360,36 +395,16 @@ export function UserManagementSection({
                 </span>
               </Tooltip>
             ) : (
-              <Popconfirm
-                title={
-                  isActive
-                    ? `确认停用账号「${record.username}」？`
-                    : `确认重新启用账号「${record.username}」？`
-                }
-                description={
-                  isActive
-                    ? '停用后该账号将被立即强制下线且无法登录'
-                    : '启用后该账号可立即使用原凭据恢复登录'
-                }
-                okText={isActive ? '确认停用' : '确认启用'}
-                cancelText="取消"
-                okButtonProps={isActive ? { danger: true } : undefined}
-                onConfirm={() =>
-                  void runAction(statusActionKey, () =>
-                    onToggleStatus(record, !isActive),
-                  )
-                }
+              <Button
+                type="link"
+                size="small"
+                danger={isActive}
+                icon={isActive ? <StopOutlined /> : <CheckCircleOutlined />}
+                loading={busyAction === statusActionKey}
+                onClick={() => handleConfirmStatus(record, isActive)}
               >
-                <Button
-                  type="link"
-                  size="small"
-                  danger={isActive}
-                  icon={isActive ? <StopOutlined /> : <CheckCircleOutlined />}
-                  loading={busyAction === statusActionKey}
-                >
-                  {isActive ? '停用' : '启用'}
-                </Button>
-              </Popconfirm>
+                {isActive ? '停用' : '启用'}
+              </Button>
             )}
 
             <Button
@@ -410,26 +425,16 @@ export function UserManagementSection({
                 </span>
               </Tooltip>
             ) : (
-              <Popconfirm
-                title={`确认永久删除账号「${record.username}」？`}
-                description="删除操作不可撤销，该账号的所有在线会话与暂存数据将被一并清理。"
-                okText="确认删除"
-                cancelText="取消"
-                okButtonProps={{ danger: true }}
-                onConfirm={() =>
-                  void runAction(deleteActionKey, () => onDeleteUser(record))
-                }
+              <Button
+                type="link"
+                size="small"
+                danger
+                icon={<DeleteOutlined />}
+                loading={busyAction === deleteActionKey}
+                onClick={() => handleConfirmDelete(record)}
               >
-                <Button
-                  type="link"
-                  size="small"
-                  danger
-                  icon={<DeleteOutlined />}
-                  loading={busyAction === deleteActionKey}
-                >
-                  删除
-                </Button>
-              </Popconfirm>
+                删除
+              </Button>
             )}
           </div>
         )

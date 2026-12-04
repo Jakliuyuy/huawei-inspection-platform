@@ -55,6 +55,7 @@ export function CreateUserModal({
     <Modal
       title="创建平台操作账号"
       width={480}
+      centered
       open={open}
       footer={null}
       onCancel={onCancel}

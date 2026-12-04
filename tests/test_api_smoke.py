@@ -1486,3 +1486,42 @@ def test_tob_friday_job_email_suggestions_and_mail_subject(admin):
     )
     require_locked_report(summary, {"display_name": "TOB网络设备"}, expected_count=2)
 
+
+def test_spa_static_files_no_cache_and_asset_404(tmp_path):
+    """验证 SPAStaticFiles 对 HTML 入口强制禁缓存，且缺失静态资源返回 404 而非 HTML。"""
+    from starlette.applications import Starlette
+    from starlette.routing import Mount
+    from starlette.testclient import TestClient
+
+    from backend.static_files import SPAStaticFiles
+
+    dist_dir = tmp_path / "dist"
+    assets_dir = dist_dir / "assets"
+    assets_dir.mkdir(parents=True)
+    (dist_dir / "index.html").write_text("<html><body>spa</body></html>", encoding="utf-8")
+    (assets_dir / "app.js").write_text("console.log('ok');", encoding="utf-8")
+
+    spa_app = Starlette(
+        routes=[Mount("/app", app=SPAStaticFiles(directory=str(dist_dir), html=True))]
+    )
+    with TestClient(spa_app) as test_client:
+        r_admin = test_client.get("/app/admin")
+        assert r_admin.status_code == 200
+        assert "text/html" in r_admin.headers.get("content-type", "")
+        assert "no-store" in r_admin.headers.get("cache-control", "")
+
+        r_head = test_client.head("/app/admin")
+        assert r_head.status_code == 200
+        assert "no-store" in r_head.headers.get("cache-control", "")
+
+        r_root = test_client.get("/app/")
+        assert r_root.status_code == 200
+        assert "no-store" in r_root.headers.get("cache-control", "")
+
+        r_asset_ok = test_client.get("/app/assets/app.js")
+        assert r_asset_ok.status_code == 200
+
+        r_asset_missing = test_client.get("/app/assets/missing-chunk.js")
+        assert r_asset_missing.status_code == 404
+
+

@@ -17,12 +17,14 @@ export function ResetPasswordModal({
   onCancel: () => void
   onSubmit: (values: { new_password: string }) => void | Promise<void>
 }) {
+  const [form] = Form.useForm<{ new_password: string }>()
   const [submitting, setSubmitting] = useState(false)
 
   const handleFinish = async (values: { new_password: string }) => {
     setSubmitting(true)
     try {
       await onSubmit({ new_password: values.new_password.trim() })
+      form.resetFields()
     } catch {
       // 调用方已弹出错误提示，保持弹窗开启
     } finally {
@@ -30,13 +32,20 @@ export function ResetPasswordModal({
     }
   }
 
+  const handleCancel = () => {
+    if (submitting) return
+    form.resetFields()
+    onCancel()
+  }
+
   return (
     <Modal
       title="管理员重置账号密码"
       width={440}
+      centered
       open={open}
       footer={null}
-      onCancel={onCancel}
+      onCancel={handleCancel}
       destroyOnHidden
     >
       <div className={styles.modalHintBox}>
@@ -47,7 +56,11 @@ export function ResetPasswordModal({
         </span>
       </div>
 
-      <Form layout="vertical" onFinish={(values) => void handleFinish(values)}>
+      <Form
+        form={form}
+        layout="vertical"
+        onFinish={(values) => void handleFinish(values)}
+      >
         <Form.Item
           name="new_password"
           label="新登录密码"
@@ -64,7 +77,7 @@ export function ResetPasswordModal({
         </Form.Item>
 
         <div className={styles.modalFooter}>
-          <Button onClick={onCancel} disabled={submitting}>
+          <Button onClick={handleCancel} disabled={submitting}>
             取消
           </Button>
           <Button htmlType="submit" type="primary" loading={submitting}>

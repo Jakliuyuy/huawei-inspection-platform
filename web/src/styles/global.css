@@ -125,16 +125,9 @@ body {
   background-clip: content-box;
 }
 
-/* 尊重系统的"减少动效"偏好；必须用 !important 覆盖组件库内联动画 */
-/* stylelint-disable declaration-no-important */
+/* 尊重系统的"减少动效"偏好：仅关闭平滑滚动，避免全局强杀动画破坏组件库浮层定位与弹窗生命周期 */
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
+  html {
+    scroll-behavior: auto;
   }
 }
-/* stylelint-enable declaration-no-important */

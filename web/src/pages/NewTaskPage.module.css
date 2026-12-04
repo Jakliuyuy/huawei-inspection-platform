@@ -1315,6 +1315,49 @@
   background: var(--app-bg-container);
 }
 
+.missingTriggerBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 9px;
+  border-radius: var(--app-radius-sm);
+  border: 1px solid var(--app-warning-border);
+  background: var(--app-warning-bg);
+  color: var(--app-warning);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.5;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    border-color var(--app-transition),
+    background-color var(--app-transition),
+    box-shadow var(--app-transition);
+}
+
+.missingTriggerBtn:hover {
+  border-color: var(--app-warning);
+  background: var(--app-bg-container);
+}
+
+.missingTriggerBtn:focus-visible {
+  outline: 2px solid var(--app-warning);
+  outline-offset: 2px;
+}
+
+.missingTriggerBtnActive {
+  border-color: var(--app-warning);
+  background: var(--app-bg-container);
+  font-weight: 600;
+}
+
+.missingTriggerCaret {
+  display: inline-flex;
+  align-items: center;
+  font-size: 10px;
+}
+
 .hostChipGrid {
   display: flex;
   flex-wrap: wrap;

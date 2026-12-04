@@ -1005,7 +1005,7 @@ function BuiltinPreviewStep({
   onResetToIdle,
   onSubmit,
 }: BuiltinPreviewStepProps) {
-  const [viewMode, setViewMode] = useState<MatrixViewMode>('card')
+  const [viewMode, setViewMode] = useState<MatrixViewMode>('table')
   const [filter, setFilter] = useState<SystemFilter>('all')
   const [expandedMissingKeys, setExpandedMissingKeys] = useState<Set<string>>(() => new Set())
 
@@ -1112,7 +1112,7 @@ function BuiltinPreviewStep({
     {
       title: '诊断状态',
       key: 'diagnosis',
-      width: 164,
+      width: 180,
       render: (_: unknown, row) => {
         if (!row.has_logs) {
           return <span className={styles.stateLabelMuted}>无日志</span>
@@ -1123,6 +1123,7 @@ function BuiltinPreviewStep({
         const missingHosts = row.missing_hosts ?? []
         const missingCount = getMissingCount(row)
         if (missingHosts.length > 0) {
+          const isExpanded = expandedMissingKeys.has(row.key)
           return (
             <Popover
               trigger="hover"
@@ -1142,9 +1143,25 @@ function BuiltinPreviewStep({
                 </div>
               }
             >
-              <Tag color="warning" variant="filled" icon={<ExclamationCircleFilled />}>
-                缺 {missingHosts.length} 台 · 速览
-              </Tag>
+              <button
+                type="button"
+                className={`${styles.missingTriggerBtn} ${
+                  isExpanded ? styles.missingTriggerBtnActive : ''
+                }`}
+                aria-expanded={isExpanded}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  toggleExpandMissing(row.key)
+                }}
+              >
+                <ExclamationCircleFilled />
+                <span>
+                  缺 {missingHosts.length} 台 · {isExpanded ? '收起' : '查看'}
+                </span>
+                <span className={styles.missingTriggerCaret}>
+                  {isExpanded ? <CaretDownOutlined /> : <CaretRightOutlined />}
+                </span>
+              </button>
             </Popover>
           )
         }
@@ -1341,8 +1358,8 @@ function BuiltinPreviewStep({
               value={viewMode}
               onChange={(val) => setViewMode(val as MatrixViewMode)}
               options={[
-                { label: '卡片矩阵', value: 'card', icon: <AppstoreOutlined /> },
                 { label: '紧凑表格', value: 'table', icon: <BarsOutlined /> },
+                { label: '卡片矩阵', value: 'card', icon: <AppstoreOutlined /> },
               ]}
             />
             <Segmented
@@ -1416,6 +1433,8 @@ function BuiltinPreviewStep({
               columnWidth: 48,
             }}
             expandable={{
+              expandedRowKeys: Array.from(expandedMissingKeys),
+              onExpand: (_expanded, row) => toggleExpandMissing(row.key),
               rowExpandable: (row) => (row.missing_hosts?.length ?? 0) > 0,
               expandedRowRender: (row) => {
                 const missingHosts = row.missing_hosts ?? []

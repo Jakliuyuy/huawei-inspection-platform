@@ -3,8 +3,8 @@
 .pageHeader {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  margin-bottom: 18px;
+  gap: 8px;
+  margin-bottom: 12px;
 }
 
 .pageHeaderTop {
@@ -91,9 +91,9 @@
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 12px;
+  gap: 9px;
   width: 100%;
-  padding: 16px 18px;
+  padding: 12px 16px;
   border-radius: var(--app-radius-lg);
   border: 1px solid var(--app-border);
   background: var(--app-bg-container);
@@ -139,10 +139,10 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
+  width: 28px;
+  height: 28px;
   border-radius: var(--app-radius);
-  font-size: 15px;
+  font-size: 14px;
   background: var(--app-bg-subtle);
   color: var(--app-text-2);
 }
@@ -157,7 +157,7 @@
 .bentoValue {
   font-family: var(--app-font-code);
   font-variant-numeric: tabular-nums;
-  font-size: 28px;
+  font-size: 26px;
   font-weight: 700;
   line-height: 1.1;
   color: var(--app-text);
@@ -165,13 +165,14 @@
 
 .bentoSubtitle {
   font-size: 12px;
+  line-height: 1.4;
   color: var(--app-text-3);
 }
 
 .bentoFooter {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 5px;
 }
 
 .bentoProgressTrack {

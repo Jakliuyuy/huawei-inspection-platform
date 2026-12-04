@@ -18,7 +18,6 @@ import {
   App as AntApp,
   Button,
   Input,
-  Popconfirm,
   Progress,
   Segmented,
   Table,
@@ -171,7 +170,7 @@ export function DashboardPage({
 
   const requestSeqRef = useRef(0)
   const lastCompletedAtRef = useRef(0)
-  const { message } = AntApp.useApp()
+  const { message, modal } = AntApp.useApp()
   const navigate = useNavigate()
 
   const isAdmin = localMode || Boolean(user?.is_admin)
@@ -301,6 +300,18 @@ export function DashboardPage({
     }
   }
 
+  const handleConfirmDeleteJob = (row: Job) => {
+    modal.confirm({
+      title: '确认删除该巡检任务？',
+      content: `任务 ${row.id} 及其关联归档产物将被永久清理，不可恢复。`,
+      okText: '确认删除',
+      cancelText: '取消',
+      centered: true,
+      okButtonProps: { danger: true },
+      onOk: () => handleDeleteJob(row.id),
+    })
+  }
+
   const trimmedAnnouncement = announcement.trim()
   const isAnnouncementCollapsed =
     Boolean(trimmedAnnouncement) &&
@@ -329,7 +340,7 @@ export function DashboardPage({
     {
       title: '任务 ID / 报告期',
       dataIndex: 'id',
-      width: 168,
+      width: 152,
       render: (id: string, row: Job) => (
         <div className={styles.idCell}>
           <button
@@ -353,7 +364,7 @@ export function DashboardPage({
     {
       title: '状态',
       dataIndex: 'status',
-      width: 96,
+      width: 88,
       render: (status: string, row: Job) => (
         <StatusTag status={status} label={row.status_label} />
       ),
@@ -361,7 +372,7 @@ export function DashboardPage({
     {
       title: '执行进度与阶段',
       dataIndex: 'progress',
-      width: 170,
+      width: 156,
       render: (progress: number, row: Job) => {
         const detailText = row.error_message || row.status_detail || '—'
         const detailClass =
@@ -386,7 +397,7 @@ export function DashboardPage({
     {
       title: '交付份数',
       key: 'deliverables',
-      width: 90,
+      width: 88,
       render: (_: unknown, row: Job) => {
         const count = row.generated_files.length
         if (count > 0) {
@@ -410,7 +421,7 @@ export function DashboardPage({
     {
       title: localMode ? '创建时间 / 耗时' : '提交 / 耗时',
       key: 'timing',
-      width: 162,
+      width: 164,
       render: (_: unknown, row: Job) => (
         <div className={styles.timingCell}>
           <TimeText value={row.created_at} />
@@ -431,7 +442,7 @@ export function DashboardPage({
     {
       title: '快捷操作',
       key: 'actions',
-      width: isAdmin ? 176 : 132,
+      width: isAdmin ? 226 : 164,
       render: (_: unknown, row: Job) => {
         const deletable = canDeleteJob(row)
         return (
@@ -439,6 +450,7 @@ export function DashboardPage({
             <Button
               type="link"
               size="small"
+              className={styles.actionBtn}
               onClick={() => navigate(`/tasks/${row.id}`)}
             >
               诊断详情
@@ -447,6 +459,7 @@ export function DashboardPage({
               <Button
                 type="link"
                 size="small"
+                className={styles.actionBtn}
                 icon={<DownloadOutlined />}
                 href={row.bundle_download_url}
               >
@@ -455,21 +468,26 @@ export function DashboardPage({
             )}
             {isAdmin &&
               (deletable ? (
-                <Popconfirm
-                  title="确认删除该巡检任务？"
-                  description={`任务 ${row.id} 及其关联归档产物将被永久清理，不可恢复。`}
-                  okText="确认删除"
-                  cancelText="取消"
-                  okButtonProps={{ danger: true }}
-                  onConfirm={() => void handleDeleteJob(row.id)}
+                <Button
+                  type="link"
+                  size="small"
+                  danger
+                  className={styles.actionBtn}
+                  icon={<DeleteOutlined />}
+                  onClick={() => handleConfirmDeleteJob(row)}
                 >
-                  <Button type="link" size="small" danger icon={<DeleteOutlined />}>
-                    删除
-                  </Button>
-                </Popconfirm>
+                  删除
+                </Button>
               ) : (
                 <Tooltip title="正在排队或运行中的任务不可删除">
-                  <Button type="link" size="small" danger disabled icon={<DeleteOutlined />}>
+                  <Button
+                    type="link"
+                    size="small"
+                    danger
+                    disabled
+                    className={styles.actionBtn}
+                    icon={<DeleteOutlined />}
+                  >
                     删除
                   </Button>
                 </Tooltip>
@@ -756,7 +774,7 @@ export function DashboardPage({
             columns={columns}
             loading={loading}
             sticky
-            scroll={{ x: 1120 }}
+            scroll={{ x: 1020 }}
             locale={{
               emptyText: hasFilterActive ? (
                 <EmptyState

@@ -109,7 +109,9 @@ function SmtpSettingsCard({
 }) {
   const { message } = AntApp.useApp()
   const [form] = Form.useForm<SmtpFormValues>()
-  const [expanded, setExpanded] = useState(true)
+  const [manualExpanded, setManualExpanded] = useState<boolean | null>(null)
+  const defaultExpanded = Boolean(emailSettings && !emailSettings.configured)
+  const expanded = manualExpanded ?? defaultExpanded
   const [saving, setSaving] = useState(false)
   const [resetting, setResetting] = useState(false)
 
@@ -122,7 +124,7 @@ function SmtpSettingsCard({
   } | null>(null)
 
   useEffect(() => {
-    if (!emailSettings) return
+    if (!emailSettings || !expanded) return
     form.setFieldsValue({
       host: emailSettings.host || '',
       port: emailSettings.port || 465,
@@ -130,7 +132,7 @@ function SmtpSettingsCard({
       from_name: emailSettings.from_name || '',
       password: '',
     })
-  }, [emailSettings, form])
+  }, [emailSettings, expanded, form])
 
   const handleSave = async (values: SmtpFormValues) => {
     setSaving(true)
@@ -184,7 +186,7 @@ function SmtpSettingsCard({
       return
     }
 
-    const currentValues = form.getFieldsValue()
+    const currentValues = expanded ? form.getFieldsValue() : ({} as Partial<SmtpFormValues>)
     const payload: Record<string, unknown> = {}
     if (currentValues.host?.trim()) payload.host = currentValues.host.trim()
     if (currentValues.port) payload.port = Number(currentValues.port)
@@ -217,13 +219,20 @@ function SmtpSettingsCard({
     }
   }
 
-  const previewHost = form.getFieldValue('host') || emailSettings?.host || '未填写'
-  const previewPort = form.getFieldValue('port') || emailSettings?.port || 465
-  const previewUser = form.getFieldValue('username') || emailSettings?.username || '未填写'
+  const previewHost =
+    (expanded ? form.getFieldValue('host') : undefined) || emailSettings?.host || '未填写'
+  const previewPort =
+    (expanded ? form.getFieldValue('port') : undefined) || emailSettings?.port || 465
+  const previewUser =
+    (expanded ? form.getFieldValue('username') : undefined) || emailSettings?.username || '未填写'
 
   return (
     <div className={styles.panelCard}>
-      <div className={styles.cardHeaderBar}>
+      <div
+        className={`${styles.cardHeaderBar} ${
+          !expanded ? styles.cardHeaderBarCollapsed : ''
+        }`}
+      >
         <div className={styles.cardTitleGroup}>
           <div className={styles.smtpHeaderTitleRow}>
             <h3 className={styles.cardTitle}>
@@ -255,10 +264,15 @@ function SmtpSettingsCard({
               {emailSettings.host}:{emailSettings.port} · {emailSettings.username}
             </span>
           )}
+          {!expanded && (
+            <Button size="small" icon={<ApiOutlined />} onClick={openTestModal}>
+              测试连通
+            </Button>
+          )}
           <Button
             size="small"
             icon={expanded ? <UpOutlined /> : <DownOutlined />}
-            onClick={() => setExpanded((prev) => !prev)}
+            onClick={() => setManualExpanded((prev) => !(prev ?? defaultExpanded))}
           >
             {expanded ? '收起配置' : '展开配置'}
           </Button>
@@ -388,6 +402,7 @@ function SmtpSettingsCard({
         title="SMTP 连通性测试与发信验证"
         width={480}
         open={testModalOpen}
+        centered
         onCancel={() => {
           if (!testing) setTestModalOpen(false)
         }}
@@ -544,6 +559,7 @@ function SystemRecipientsModal({
       title={`编辑邮件白名单 · ${system.display_name}`}
       width={560}
       open
+      centered
       footer={null}
       onCancel={() => {
         if (!saving && !resetting) onClose()

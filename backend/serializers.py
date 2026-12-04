@@ -378,11 +378,14 @@ def serialize_job(
 
 
 def serialize_user(row: sqlite3.Row) -> dict[str, Any]:
+    keys = row.keys()
     return {
         "id": row["id"],
         "username": row["username"],
         "is_admin": bool(row["is_admin"]),
+        "is_active": bool(row["is_active"]) if "is_active" in keys and row["is_active"] is not None else True,
         "role_label": "管理员" if row["is_admin"] else "普通用户",
+        "job_count": int(row["job_count"]) if "job_count" in keys and row["job_count"] is not None else 0,
         "created_at": row["created_at"],
         "last_login_at": row["last_login_at"],
     }

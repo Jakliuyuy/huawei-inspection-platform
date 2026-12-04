@@ -18,8 +18,23 @@ CREATE TABLE IF NOT EXISTS users (
     username TEXT NOT NULL UNIQUE,
     password_hash TEXT NOT NULL,
     is_admin INTEGER NOT NULL DEFAULT 0,
+    is_active INTEGER NOT NULL DEFAULT 1,
     created_at TEXT NOT NULL,
     last_login_at TEXT
+);
+
+CREATE TABLE IF NOT EXISTS app_settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    updated_by TEXT
+);
+
+CREATE TABLE IF NOT EXISTS system_recipient_overrides (
+    system_key TEXT PRIMARY KEY,
+    recipients_json TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    updated_by TEXT
 );
 
 CREATE TABLE IF NOT EXISTS announcements (
@@ -169,6 +184,9 @@ CREATE INDEX IF NOT EXISTS idx_log_batch_files_batch_id ON log_batch_files (batc
 # 表名 -> [(列名, 列定义)]。只允许追加**可空**列，这样新镜像能读旧库、
 # 旧镜像也能读新库（多出来的列被忽略），回滚时数据库不必一起回滚。
 ADDED_COLUMNS: dict[str, list[tuple[str, str]]] = {
+    "users": [
+        ("is_active", "INTEGER NOT NULL DEFAULT 1"),
+    ],
     "jobs": [
         ("progress", "INTEGER NOT NULL DEFAULT 0"),
         ("status_detail", "TEXT"),

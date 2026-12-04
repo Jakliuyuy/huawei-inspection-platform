@@ -28,6 +28,7 @@ from backend.config import (
 from backend.payloads import read_json
 from backend.email_service import is_valid_email, send_emails
 from backend.mail import build_email_subject, suggested_recipients_for_file
+from backend.mail_settings import get_effective_smtp_config
 from backend.paths import job_report_names, resolve_job_report_path
 from backend.queries import ensure_job_access, get_job
 import json
@@ -60,8 +61,15 @@ async def api_send_email(request: Request, job_id: str) -> JSONResponse:
     job = ensure_job_access(get_job(job_id), user)
     if not job["output_path"]:
         raise HTTPException(status_code=400, detail="任务尚未生成报告文件")
-    if not SMTP_USERNAME or not SMTP_PASSWORD:
-        raise HTTPException(status_code=400, detail="邮件服务未配置，请联系管理员设置 SMTP_USERNAME 和 SMTP_PASSWORD")
+    smtp = get_effective_smtp_config(
+        fallback_host=SMTP_HOST,
+        fallback_port=SMTP_PORT,
+        fallback_username=SMTP_USERNAME,
+        fallback_password=SMTP_PASSWORD,
+        fallback_from_name=SMTP_FROM_NAME,
+    )
+    if not smtp["host"] or not smtp["username"] or not smtp["password"]:
+        raise HTTPException(status_code=400, detail="邮件服务未配置，请联系管理员设置 SMTP 发件邮箱与授权码")
 
     payload = await read_json(request)
     files_to_send = payload.get("files", [])
@@ -128,11 +136,11 @@ async def api_send_email(request: Request, job_id: str) -> JSONResponse:
 
         try:
             outcomes = send_emails(
-                smtp_host=SMTP_HOST,
-                smtp_port=SMTP_PORT,
-                username=SMTP_USERNAME,
-                password=SMTP_PASSWORD,
-                from_name=SMTP_FROM_NAME,
+                smtp_host=smtp["host"],
+                smtp_port=smtp["port"],
+                username=smtp["username"],
+                password=smtp["password"],
+                from_name=smtp["from_name"],
                 messages=messages,
             )
         except Exception as exc:

@@ -53,6 +53,7 @@ def get_system_recipients_for_file(
     config_path: Path,
     file_name: str,
     system_keys: Optional[list[str]] = None,
+    overrides: Optional[dict[str, list[str]]] = None,
 ) -> list[str]:
     if system_keys is None:
         # 5GTob月巡检 必须排在 TOB 前面：它的文件名含 "5GToB"/"TOB"，
@@ -64,11 +65,12 @@ def get_system_recipients_for_file(
         sys_info = config.get(sys_key, {})
         if not isinstance(sys_info, dict):
             continue
-        if sys_key.upper() in name_upper:
-            return sys_info.get("recipients", [])
         display_name = sys_info.get("display_name", "")
-        if display_name and display_name[:6] in file_name:
-            return sys_info.get("recipients", [])
+        matched = (sys_key.upper() in name_upper) or bool(display_name and display_name[:6] in file_name)
+        if matched:
+            if overrides is not None and sys_key in overrides:
+                return list(overrides[sys_key])
+            return list(sys_info.get("recipients", []))
     return []
 
 

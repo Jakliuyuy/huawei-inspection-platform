@@ -14,9 +14,19 @@ from starlette.concurrency import run_in_threadpool
 import backend.config as app_config
 from backend.audit import record_audit
 from backend.auth import clear_user_sessions, get_user_by_username, require_admin
-from backend.config import API_PREFIX, config, now_local
+from backend.config import API_PREFIX, LOCAL_USERNAME, config, now_local
 from backend.db import db_connect, db_session
 from backend.downloads import build_download_response
+from backend.mail_settings import (
+    get_all_recipient_overrides,
+    get_effective_smtp_config,
+    get_smtp_settings_summary,
+    reset_smtp_settings,
+    reset_system_recipients_override,
+    save_smtp_settings,
+    save_system_recipients_override,
+    test_smtp_settings,
+)
 from backend.pagination import build as build_page
 from backend.pagination import normalize as normalize_page
 from backend.paths import resolve_admin_report_path
@@ -62,6 +72,23 @@ def list_audits_page(
     )
 
 
+def _smtp_fallback_kwargs() -> dict[str, Any]:
+    return {
+        "fallback_host": app_config.SMTP_HOST,
+        "fallback_port": app_config.SMTP_PORT,
+        "fallback_username": app_config.SMTP_USERNAME,
+        "fallback_password": app_config.SMTP_PASSWORD,
+        "fallback_from_name": app_config.SMTP_FROM_NAME,
+    }
+
+
+def _count_active_admins(conn: sqlite3.Connection) -> int:
+    row = conn.execute(
+        "SELECT COUNT(*) FROM users WHERE is_admin = 1 AND COALESCE(is_active, 1) = 1"
+    ).fetchone()
+    return int(row[0]) if row else 0
+
+
 @router.get("/admin/users")
 async def api_admin_users(request: Request) -> JSONResponse:
     require_admin(request)
@@ -77,12 +104,14 @@ async def api_admin_create_user(request: Request) -> JSONResponse:
     is_admin = int(bool(payload.get("is_admin", False)))
     if not username or not password:
         raise HTTPException(status_code=400, detail="用户名和密码不能为空")
+    if len(password.strip()) < 8:
+        raise HTTPException(status_code=400, detail="密码长度不能少于 8 位")
     if get_user_by_username(username):
         raise HTTPException(status_code=400, detail="用户名已存在")
     with db_session() as conn:
         with conn:
             conn.execute(
-                "INSERT INTO users (username, password_hash, is_admin, created_at) VALUES (?, ?, ?, ?)",
+                "INSERT INTO users (username, password_hash, is_admin, is_active, created_at) VALUES (?, ?, ?, 1, ?)",
                 (username, hash_password(password), is_admin, now_local().isoformat()),
             )
     record_audit(admin["id"], "user_created", f"创建用户 {username}", request)
@@ -105,6 +134,126 @@ async def api_admin_reset_password(request: Request, target_user_id: int) -> JSO
     clear_user_sessions(target_user_id)
     record_audit(admin["id"], "password_reset", f"管理员重置用户 {target_user['username']} 的密码", request)
     return JSONResponse({"ok": True})
+
+
+@router.put("/admin/users/{target_user_id}/role")
+async def api_admin_update_user_role(request: Request, target_user_id: int) -> JSONResponse:
+    admin = require_admin(request)
+    payload = await read_json(request)
+    if "is_admin" not in payload or not isinstance(payload.get("is_admin"), bool):
+        raise HTTPException(status_code=400, detail="请提供有效的管理员标识 is_admin")
+    next_is_admin = bool(payload["is_admin"])
+    if target_user_id == admin["id"]:
+        raise HTTPException(status_code=400, detail="不能修改当前登录账号的管理员权限")
+
+    with db_session() as conn:
+        target_user = conn.execute(
+            "SELECT id, username, is_admin, COALESCE(is_active, 1) AS is_active FROM users WHERE id = ?",
+            (target_user_id,),
+        ).fetchone()
+        if not target_user:
+            raise HTTPException(status_code=404, detail="用户不存在")
+        if target_user["username"] == LOCAL_USERNAME and not next_is_admin:
+            raise HTTPException(status_code=400, detail="不能取消本地内置账号的管理员权限")
+        if bool(target_user["is_admin"]) and not next_is_admin and bool(target_user["is_active"]):
+            if _count_active_admins(conn) <= 1:
+                raise HTTPException(status_code=400, detail="不能取消最后一名启用管理员的权限")
+        with conn:
+            conn.execute(
+                "UPDATE users SET is_admin = ? WHERE id = ?",
+                (int(next_is_admin), target_user_id),
+            )
+
+    role_text = "管理员" if next_is_admin else "普通用户"
+    record_audit(
+        admin["id"],
+        "user_role_updated",
+        f"管理员将用户 {target_user['username']} 调整为{role_text}",
+        request,
+    )
+    return JSONResponse({"ok": True, "user_id": target_user_id, "is_admin": next_is_admin})
+
+
+@router.put("/admin/users/{target_user_id}/status")
+async def api_admin_update_user_status(request: Request, target_user_id: int) -> JSONResponse:
+    admin = require_admin(request)
+    payload = await read_json(request)
+    if "is_active" not in payload or not isinstance(payload.get("is_active"), bool):
+        raise HTTPException(status_code=400, detail="请提供有效的账号状态 is_active")
+    next_is_active = bool(payload["is_active"])
+    if target_user_id == admin["id"] and not next_is_active:
+        raise HTTPException(status_code=400, detail="不能停用当前登录账号")
+
+    with db_session() as conn:
+        target_user = conn.execute(
+            "SELECT id, username, is_admin, COALESCE(is_active, 1) AS is_active FROM users WHERE id = ?",
+            (target_user_id,),
+        ).fetchone()
+        if not target_user:
+            raise HTTPException(status_code=404, detail="用户不存在")
+        if target_user["username"] == LOCAL_USERNAME and not next_is_active:
+            raise HTTPException(status_code=400, detail="不能停用本地内置账号")
+        if not next_is_active and bool(target_user["is_admin"]) and bool(target_user["is_active"]):
+            if _count_active_admins(conn) <= 1:
+                raise HTTPException(status_code=400, detail="不能停用最后一名启用状态的管理员")
+        with conn:
+            conn.execute(
+                "UPDATE users SET is_active = ? WHERE id = ?",
+                (int(next_is_active), target_user_id),
+            )
+
+    if not next_is_active:
+        clear_user_sessions(target_user_id)
+    action_text = "启用" if next_is_active else "停用"
+    record_audit(
+        admin["id"],
+        "user_status_updated",
+        f"管理员{action_text}用户 {target_user['username']}",
+        request,
+    )
+    return JSONResponse({"ok": True, "user_id": target_user_id, "is_active": next_is_active})
+
+
+@router.delete("/admin/users/{target_user_id}")
+async def api_admin_delete_user(request: Request, target_user_id: int) -> JSONResponse:
+    admin = require_admin(request)
+    if target_user_id == admin["id"]:
+        raise HTTPException(status_code=400, detail="不能删除当前登录账号")
+
+    with db_session() as conn:
+        target_user = conn.execute(
+            "SELECT id, username, is_admin, COALESCE(is_active, 1) AS is_active FROM users WHERE id = ?",
+            (target_user_id,),
+        ).fetchone()
+        if not target_user:
+            raise HTTPException(status_code=404, detail="用户不存在")
+        if target_user["username"] == LOCAL_USERNAME:
+            raise HTTPException(status_code=400, detail="不能删除本地内置账号")
+        if bool(target_user["is_admin"]) and bool(target_user["is_active"]):
+            if _count_active_admins(conn) <= 1:
+                raise HTTPException(status_code=400, detail="不能删除最后一名启用状态的管理员")
+
+        job_count = conn.execute("SELECT COUNT(*) FROM jobs WHERE user_id = ?", (target_user_id,)).fetchone()[0]
+        report_count = conn.execute("SELECT COUNT(*) FROM report_files WHERE user_id = ?", (target_user_id,)).fetchone()[0]
+        batch_count = conn.execute("SELECT COUNT(*) FROM log_batches WHERE user_id = ?", (target_user_id,)).fetchone()[0]
+        if job_count > 0 or report_count > 0 or batch_count > 0:
+            raise HTTPException(
+                status_code=409,
+                detail="该用户存在关联的巡检任务或报告归档，请改用「停用账号」或先清理其任务",
+            )
+
+        with conn:
+            conn.execute("DELETE FROM sessions WHERE user_id = ?", (target_user_id,))
+            conn.execute("DELETE FROM upload_sessions WHERE user_id = ?", (target_user_id,))
+            conn.execute("UPDATE audit_logs SET user_id = NULL WHERE user_id = ?", (target_user_id,))
+            conn.execute(
+                "UPDATE inspection_system_versions SET created_by = NULL WHERE created_by = ?",
+                (target_user_id,),
+            )
+            conn.execute("DELETE FROM users WHERE id = ?", (target_user_id,))
+
+    record_audit(admin["id"], "user_deleted", f"管理员删除用户 {target_user['username']}", request)
+    return JSONResponse({"ok": True, "user_id": target_user_id})
 
 
 @router.put("/admin/announcement")
@@ -285,10 +434,158 @@ async def api_admin_audits(
     )
 
 
+@router.get("/admin/email-settings")
+async def api_admin_get_email_settings(request: Request) -> JSONResponse:
+    require_admin(request)
+    return JSONResponse(get_smtp_settings_summary(**_smtp_fallback_kwargs()))
+
+
+@router.put("/admin/email-settings")
+async def api_admin_update_email_settings(request: Request) -> JSONResponse:
+    admin = require_admin(request)
+    payload = await read_json(request)
+    if bool(payload.get("reset_to_env", False)):
+        reset_smtp_settings()
+        record_audit(admin["id"], "smtp_config_reset", "管理员恢复 SMTP 配置为环境变量默认", request)
+        return JSONResponse(get_smtp_settings_summary(**_smtp_fallback_kwargs()))
+
+    try:
+        summary = save_smtp_settings(
+            host=payload.get("host", ""),
+            port=payload.get("port", app_config.SMTP_PORT),
+            username=payload.get("username", ""),
+            password=payload.get("password", ""),
+            from_name=payload.get("from_name", app_config.SMTP_FROM_NAME),
+            updated_by=admin["username"],
+            clear_password=bool(payload.get("clear_password", False)),
+            fallback_password=app_config.SMTP_PASSWORD,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    record_audit(
+        admin["id"],
+        "smtp_config_updated",
+        (
+            f"管理员更新 SMTP 配置: host={summary['host']}, port={summary['port']}, "
+            f"username={summary['username'] or '(未配置)'}, has_password={summary['has_password']}"
+        ),
+        request,
+    )
+    return JSONResponse(summary)
+
+
+@router.post("/admin/email-settings/test")
+async def api_admin_test_email_settings(request: Request) -> JSONResponse:
+    admin = require_admin(request)
+    raw_body = await request.body()
+    payload = await read_json(request) if raw_body.strip() else {}
+
+    effective = get_effective_smtp_config(**_smtp_fallback_kwargs())
+    host = payload.get("host")
+    if host is None or str(host).strip() == "":
+        host = effective["host"]
+    port = payload.get("port")
+    if port is None or port == "":
+        port = effective["port"]
+    username = payload.get("username")
+    if username is None or str(username).strip() == "":
+        username = effective["username"]
+    password = payload.get("password")
+    if password is None or str(password) == "":
+        password = effective["password"]
+    from_name = payload.get("from_name")
+    if from_name is None or str(from_name).strip() == "":
+        from_name = effective["from_name"]
+    test_recipient = str(payload.get("test_recipient") or "").strip()
+
+    try:
+        message = await run_in_threadpool(
+            test_smtp_settings,
+            host,
+            port,
+            username,
+            password,
+            from_name,
+            test_recipient,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception as exc:
+        record_audit(
+            admin["id"],
+            "smtp_test_sent",
+            f"SMTP 连通测试失败: host={host}, port={port}, recipient={test_recipient or '(仅登录)'}, error={exc}",
+            request,
+        )
+        raise HTTPException(status_code=400, detail=f"SMTP 连接或登录失败: {exc}") from exc
+
+    record_audit(
+        admin["id"],
+        "smtp_test_sent",
+        f"SMTP 连通测试成功: host={host}, port={port}, recipient={test_recipient or '(仅登录)'}",
+        request,
+    )
+    return JSONResponse({"ok": True, "message": message})
+
+
+@router.put("/admin/system-configs/{sys_key}/recipients")
+async def api_admin_update_system_recipients(request: Request, sys_key: str) -> JSONResponse:
+    admin = require_admin(request)
+    configs = load_config(config.config_path)
+    sys_info = configs.get(sys_key)
+    if not isinstance(sys_info, dict):
+        raise HTTPException(status_code=404, detail="未找到指定的内置系统配置")
+
+    payload = await read_json(request)
+    default_recipients = [str(addr).strip() for addr in (sys_info.get("recipients") or []) if str(addr).strip()]
+
+    if bool(payload.get("reset", False)):
+        reset_system_recipients_override(sys_key)
+        record_audit(
+            admin["id"],
+            "system_recipients_reset",
+            f"管理员恢复系统 {sys_key} 邮件白名单为默认配置",
+            request,
+        )
+        return JSONResponse(
+            {
+                "ok": True,
+                "system_key": sys_key,
+                "recipients": default_recipients,
+                "recipients_overridden": False,
+            }
+        )
+
+    raw_recipients = payload.get("recipients")
+    if not isinstance(raw_recipients, list):
+        raise HTTPException(status_code=400, detail="recipients 必须是收件人邮箱数组")
+    try:
+        saved = save_system_recipients_override(sys_key, raw_recipients, admin["username"])
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    record_audit(
+        admin["id"],
+        "system_recipients_updated",
+        f"管理员更新系统 {sys_key} 邮件白名单（共 {len(saved)} 人）",
+        request,
+    )
+    return JSONResponse(
+        {
+            "ok": True,
+            "system_key": sys_key,
+            "recipients": saved,
+            "recipients_overridden": True,
+        }
+    )
+
+
 @router.get("/admin/system-configs")
 async def api_admin_system_configs(request: Request) -> JSONResponse:
     require_admin(request)
     configs = load_config(config.config_path)
+    overrides = get_all_recipient_overrides()
     systems_payload: list[dict[str, Any]] = []
 
     for sys_key, info in configs.items():
@@ -328,7 +625,9 @@ async def api_admin_system_configs(request: Request) -> JSONResponse:
         ]
         host_names = [item["name"] for item in hosts_list]
         host_count = len(hosts_list)
-        recipients = [str(addr) for addr in (info.get("recipients") or []) if str(addr).strip()]
+        default_recipients = [str(addr).strip() for addr in (info.get("recipients") or []) if str(addr).strip()]
+        recipients_overridden = sys_key in overrides
+        effective_recipients = list(overrides[sys_key]) if recipients_overridden else default_recipients
 
         systems_payload.append(
             {
@@ -345,11 +644,14 @@ async def api_admin_system_configs(request: Request) -> JSONResponse:
                 "unconfigured_hosts": host_count == 0,
                 "hosts": hosts_list,
                 "host_names": host_names,
-                "recipients": recipients,
+                "recipients": effective_recipients,
+                "default_recipients": default_recipients,
+                "recipients_overridden": recipients_overridden,
             }
         )
 
-    smtp_configured = bool(app_config.SMTP_USERNAME and app_config.SMTP_PASSWORD)
+    smtp_summary = get_smtp_settings_summary(**_smtp_fallback_kwargs())
+    smtp_configured = bool(smtp_summary["configured"])
     templates_ready = sum(1 for item in systems_payload if item["template_exists"])
     total_hosts = sum(item["host_count"] for item in systems_payload)
 

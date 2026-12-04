@@ -44,6 +44,10 @@ async def api_login(request: Request) -> JSONResponse:
         note_login_failure(attempt_key)
         record_audit(None, "login_failed", f"用户名 {username} 登录失败", request)
         raise HTTPException(status_code=401, detail="用户名或密码错误")
+    is_active = int(user["is_active"]) if "is_active" in user.keys() and user["is_active"] is not None else 1
+    if not is_active:
+        record_audit(user["id"], "login_failed", f"已停用账号 {username} 尝试登录被拦截", request)
+        raise HTTPException(status_code=403, detail="该账号已被管理员停用，请联系管理员")
     clear_login_failures(attempt_key)
     token = create_session(user["id"])
     record_audit(user["id"], "login", "用户登录成功", request)

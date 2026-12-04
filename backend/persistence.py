@@ -41,6 +41,14 @@ STANDARD_AUDIT_ACTIONS: tuple[str, ...] = (
     "job_deleted",
     "report_deleted",
     "system_draft_deleted",
+    "smtp_config_updated",
+    "smtp_config_reset",
+    "smtp_test_sent",
+    "system_recipients_updated",
+    "system_recipients_reset",
+    "user_role_updated",
+    "user_status_updated",
+    "user_deleted",
 )
 
 
@@ -224,7 +232,23 @@ def list_jobs_page(
 def list_admin_users(*, db_connect: DbConnect) -> list[sqlite3.Row]:
     with closing(db_connect()) as conn:
         return conn.execute(
-            "SELECT id, username, is_admin, created_at, last_login_at FROM users ORDER BY created_at"
+            """
+            SELECT
+                users.id,
+                users.username,
+                users.is_admin,
+                COALESCE(users.is_active, 1) AS is_active,
+                users.created_at,
+                users.last_login_at,
+                COALESCE(job_stats.job_count, 0) AS job_count
+            FROM users
+            LEFT JOIN (
+                SELECT user_id, COUNT(*) AS job_count
+                FROM jobs
+                GROUP BY user_id
+            ) AS job_stats ON job_stats.user_id = users.id
+            ORDER BY users.created_at
+            """
         ).fetchall()
 
 

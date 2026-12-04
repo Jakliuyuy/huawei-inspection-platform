@@ -7,6 +7,7 @@ from pathlib import Path
 
 from backend.config import config
 from backend.email_service import get_system_recipients_for_file, is_valid_email
+from backend.mail_settings import get_all_recipient_overrides
 
 RE_COMPACT_DATE = re.compile(r"(\d{4})(\d{2})(\d{2})")
 
@@ -66,5 +67,6 @@ def suggested_recipients_for_file(file_name: str) -> list[str]:
     这同时是发信端点的白名单来源：客户端提交的收件人必须是它的子集，
     否则 403。前端的建议值也来自这里，两侧共用一份配置。
     """
-    recipients = get_system_recipients_for_file(config.config_path, file_name)
+    overrides = get_all_recipient_overrides()
+    recipients = get_system_recipients_for_file(config.config_path, file_name, overrides=overrides)
     return [addr for addr in recipients if is_valid_email(addr)]

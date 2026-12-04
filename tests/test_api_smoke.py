@@ -116,6 +116,13 @@ def test_health_is_public(client):
         ("get", "/api/admin/audits"),
         ("get", "/api/admin/reports/dates"),
         ("get", "/api/admin/system-configs"),
+        ("get", "/api/admin/email-settings"),
+        ("put", "/api/admin/email-settings"),
+        ("post", "/api/admin/email-settings/test"),
+        ("put", "/api/admin/system-configs/TOC/recipients"),
+        ("put", "/api/admin/users/1/role"),
+        ("put", "/api/admin/users/1/status"),
+        ("delete", "/api/admin/users/1"),
     ],
 )
 def test_endpoints_require_auth(client, method, path):
@@ -361,8 +368,18 @@ def test_non_admin_cannot_reach_admin_endpoints(plain_user):
         "/api/admin/jobs",
         "/api/admin/audits",
         "/api/admin/system-configs",
+        "/api/admin/email-settings",
     ):
         assert plain_user.get(path).status_code == 403, f"{path} 未拦截非管理员"
+
+    assert plain_user.put("/api/admin/email-settings", json={"host": "smtp.163.com"}).status_code == 403
+    assert plain_user.post("/api/admin/email-settings/test", json={}).status_code == 403
+    assert plain_user.put(
+        "/api/admin/system-configs/TOC/recipients", json={"recipients": ["a@example.com"]}
+    ).status_code == 403
+    assert plain_user.put("/api/admin/users/1/role", json={"is_admin": True}).status_code == 403
+    assert plain_user.put("/api/admin/users/1/status", json={"is_active": False}).status_code == 403
+    assert plain_user.delete("/api/admin/users/1").status_code == 403
 
 
 def test_non_owner_cannot_read_others_job(plain_user, created_job):
@@ -892,3 +909,512 @@ def test_rollback_script_default_and_restore_db_modes(tmp_path):
         assert conn.execute("SELECT val FROM marker").fetchone()[0] == "after-upgrade"
     with sqlite3.connect(live_db) as conn:
         assert conn.execute("SELECT val FROM marker").fetchone()[0] == "before-upgrade"
+
+
+# ---------------------------------------------------------------- 管理员 SMTP / 白名单 / 完整用户管理
+
+
+def test_admin_smtp_settings_lifecycle_and_realtime_send(admin, plain_user, app_module, monkeypatch):
+    import json as _json
+
+    import backend.mail_settings as mail_settings
+    import backend.routes.email as email_route
+    from backend.config import config, now_local
+    from backend.db import db_session
+
+    # 初始未配置状态
+    initial = admin.get("/api/admin/email-settings")
+    assert initial.status_code == 200, initial.text
+    init_body = initial.json()
+    assert "password" not in init_body
+    assert init_body["has_password"] is False
+    assert init_body["configured"] is False
+    assert init_body["source"] == "unconfigured"
+
+    # 参数校验：空 host、非法端口、非法邮箱均返回 400
+    assert admin.put("/api/admin/email-settings", json={"host": "", "port": 465}).status_code == 400
+    assert admin.put("/api/admin/email-settings", json={"host": "smtp.163.com", "port": 70000}).status_code == 400
+    assert admin.put(
+        "/api/admin/email-settings",
+        json={"host": "smtp.163.com", "port": 465, "username": "not-an-email"},
+    ).status_code == 400
+
+    # 为发信联动准备一个已生成 TOC 报告的普通用户任务
+    plain_me = plain_user.get("/api/auth/me").json()
+    job_id = "20260725-smtp-1"
+    out_dir = config.report_dir / job_id
+    out_dir.mkdir(parents=True, exist_ok=True)
+    toc_doc = out_dir / "TOC2026-07-25日巡检报告.docx"
+    toc_doc.write_bytes(b"PK\x03\x04toc-smtp-test")
+    ts = now_local().isoformat()
+    with db_session() as conn:
+        with conn:
+            conn.execute(
+                """
+                INSERT INTO jobs (
+                    id, user_id, status, progress, status_detail, input_path, output_path,
+                    created_at, finished_at, generated_files, report_date, selected_systems
+                ) VALUES (?, ?, 'completed', 100, '完成', '', ?, ?, ?, ?, '2026-07-25', '["TOC"]')
+                """,
+                (job_id, plain_me["id"], str(out_dir), ts, ts, _json.dumps([str(toc_doc)], ensure_ascii=False)),
+            )
+
+    try:
+        # 1) 管理员在线保存 SMTP 配置：返回脱敏结果（绝无明文 password），且 system-configs 联动为已配置
+        saved = admin.put(
+            "/api/admin/email-settings",
+            json={
+                "host": "smtp.163.com",
+                "port": 465,
+                "username": "sender@163.com",
+                "password": "auth-secret-code-1",
+                "from_name": "巡检云平台测试",
+            },
+        )
+        assert saved.status_code == 200, saved.text
+        body = saved.json()
+        assert "password" not in body
+        assert body["host"] == "smtp.163.com"
+        assert body["port"] == 465
+        assert body["username"] == "sender@163.com"
+        assert body["from_name"] == "巡检云平台测试"
+        assert body["has_password"] is True
+        assert body["configured"] is True
+        assert body["source"] == "database"
+        assert body["updated_by"] == ADMIN_USER
+        assert body["updated_at"]
+
+        assert admin.get("/api/admin/system-configs").json()["smtp_configured"] is True
+
+        # 2) 留空 password 仅改 from_name：保留已保存的旧授权码
+        updated = admin.put(
+            "/api/admin/email-settings",
+            json={
+                "host": "smtp.163.com",
+                "port": 465,
+                "username": "sender@163.com",
+                "password": "",
+                "from_name": "华为巡检平台V2",
+            },
+        )
+        assert updated.status_code == 200
+        assert updated.json()["has_password"] is True
+        assert updated.json()["from_name"] == "华为巡检平台V2"
+        eff = mail_settings.get_effective_smtp_config("smtp.139.com", 465, "", "", "默认")
+        assert eff["password"] == "auth-secret-code-1"
+
+        # 3) 测试 SMTP 连通与发测试信（mock SMTP_SSL，绝不真实联网）
+        smtp_calls: list[dict] = []
+
+        class FakeSMTPSSL:
+            def __init__(self, host, port, context=None, timeout=None):
+                self.record = {"host": host, "port": port, "timeout": timeout, "sent": []}
+                smtp_calls.append(self.record)
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, exc_type, exc, tb):
+                return False
+
+            def login(self, username, password):
+                self.record["username"] = username
+                self.record["password"] = password
+
+            def sendmail(self, from_addr, to_addrs, msg_str):
+                self.record["sent"].append((from_addr, to_addrs, msg_str))
+                return {}
+
+        monkeypatch.setattr(mail_settings.smtplib, "SMTP_SSL", FakeSMTPSSL)
+
+        # 不传 password 自动使用数据库已保存授权码，仅测试登录
+        t1 = admin.post("/api/admin/email-settings/test", json={})
+        assert t1.status_code == 200, t1.text
+        assert t1.json()["ok"] is True
+        assert smtp_calls[-1]["username"] == "sender@163.com"
+        assert smtp_calls[-1]["password"] == "auth-secret-code-1"
+        assert smtp_calls[-1]["sent"] == []
+
+        # 传测试收件邮箱发一封测试邮件
+        t2 = admin.post(
+            "/api/admin/email-settings/test",
+            json={"test_recipient": "verify@example.com"},
+        )
+        assert t2.status_code == 200, t2.text
+        assert len(smtp_calls[-1]["sent"]) == 1
+        assert smtp_calls[-1]["sent"][0][1] == ["verify@example.com"]
+
+        # 非法测试收件邮箱返回 400
+        assert admin.post(
+            "/api/admin/email-settings/test",
+            json={"test_recipient": "bad-email"},
+        ).status_code == 400
+
+        # 4) 实时发信生效：routes.email 模块级 SMTP_* 仍为空，但发信使用数据库刚保存的凭据
+        sent_captured: list[dict] = []
+
+        def fake_send_emails(smtp_host, smtp_port, username, password, from_name, messages):
+            sent_captured.append(
+                {
+                    "host": smtp_host,
+                    "port": smtp_port,
+                    "username": username,
+                    "password": password,
+                    "from_name": from_name,
+                    "messages": messages,
+                }
+            )
+            return [{"ok": True, "refused": [], "error": ""} for _ in messages]
+
+        monkeypatch.setattr(email_route, "send_emails", fake_send_emails)
+        suggestions = plain_user.get(f"/api/jobs/{job_id}/email-suggestions").json()["suggestions"]
+        allowed_recipient = suggestions[0]["recipients"][0]
+
+        send_res = plain_user.post(
+            f"/api/jobs/{job_id}/send-email",
+            json={"files": [{"name": toc_doc.name, "recipients": [allowed_recipient]}]},
+        )
+        assert send_res.status_code == 200, send_res.text
+        assert len(sent_captured) == 1
+        assert sent_captured[0]["host"] == "smtp.163.com"
+        assert sent_captured[0]["username"] == "sender@163.com"
+        assert sent_captured[0]["password"] == "auth-secret-code-1"
+        assert sent_captured[0]["from_name"] == "华为巡检平台V2"
+
+        # 5) clear_password=True 清空授权码后，发信回到未配置拦截（400）
+        cleared = admin.put(
+            "/api/admin/email-settings",
+            json={
+                "host": "smtp.163.com",
+                "port": 465,
+                "username": "sender@163.com",
+                "clear_password": True,
+                "from_name": "华为巡检平台V2",
+            },
+        )
+        assert cleared.status_code == 200
+        assert cleared.json()["has_password"] is False
+        assert cleared.json()["configured"] is False
+        assert plain_user.post(
+            f"/api/jobs/{job_id}/send-email",
+            json={"files": [{"name": toc_doc.name, "recipients": [allowed_recipient]}]},
+        ).status_code == 400
+
+        # 6) 恢复环境变量默认后，monkeypatch routes.email.SMTP_* 依然 100% 生效
+        reset_res = admin.put("/api/admin/email-settings", json={"reset_to_env": True})
+        assert reset_res.status_code == 200
+        assert reset_res.json()["source"] == "unconfigured"
+        assert reset_res.json()["configured"] is False
+
+        monkeypatch.setattr(email_route, "SMTP_HOST", "smtp.fallback.test")
+        monkeypatch.setattr(email_route, "SMTP_USERNAME", "env-sender@example.com")
+        monkeypatch.setattr(email_route, "SMTP_PASSWORD", "env-secret")
+        send_env = plain_user.post(
+            f"/api/jobs/{job_id}/send-email",
+            json={"files": [{"name": toc_doc.name, "recipients": [allowed_recipient]}]},
+        )
+        assert send_env.status_code == 200, send_env.text
+        assert sent_captured[-1]["host"] == "smtp.fallback.test"
+        assert sent_captured[-1]["username"] == "env-sender@example.com"
+        assert sent_captured[-1]["password"] == "env-secret"
+    finally:
+        admin.put("/api/admin/email-settings", json={"reset_to_env": True})
+        admin.delete(f"/api/admin/jobs/{job_id}")
+
+
+def test_admin_system_recipient_overrides_and_user_whitelist_enforcement(
+    admin, plain_user, app_module, monkeypatch
+):
+    import json as _json
+
+    import backend.routes.email as email_route
+    from backend.config import config, now_local
+    from backend.db import db_session
+
+    plain_me = plain_user.get("/api/auth/me").json()
+    job_id = "20260725-wl-1"
+    out_dir = config.report_dir / job_id
+    out_dir.mkdir(parents=True, exist_ok=True)
+    toc_doc = out_dir / "TOC2026-07-25日巡检报告.docx"
+    toc_doc.write_bytes(b"PK\x03\x04toc-wl-test")
+    ts = now_local().isoformat()
+    with db_session() as conn:
+        with conn:
+            conn.execute(
+                """
+                INSERT INTO jobs (
+                    id, user_id, status, progress, status_detail, input_path, output_path,
+                    created_at, finished_at, generated_files, report_date, selected_systems
+                ) VALUES (?, ?, 'completed', 100, '完成', '', ?, ?, ?, ?, '2026-07-25', '["TOC"]')
+                """,
+                (job_id, plain_me["id"], str(out_dir), ts, ts, _json.dumps([str(toc_doc)], ensure_ascii=False)),
+            )
+
+    monkeypatch.setattr(email_route, "SMTP_USERNAME", "wl-sender@example.com")
+    monkeypatch.setattr(email_route, "SMTP_PASSWORD", "wl-secret")
+    monkeypatch.setattr(
+        email_route,
+        "send_emails",
+        lambda **kwargs: [{"ok": True, "refused": [], "error": ""} for _ in kwargs["messages"]],
+    )
+
+    try:
+        # 未知系统返回 404，非法邮箱返回 400
+        assert admin.put(
+            "/api/admin/system-configs/NoSuchSys/recipients", json={"recipients": ["a@example.com"]}
+        ).status_code == 404
+        assert admin.put(
+            "/api/admin/system-configs/TOC/recipients", json={"recipients": ["not-an-email"]}
+        ).status_code == 400
+
+        # 记录 report.json 默认白名单
+        before_cfg = admin.get("/api/admin/system-configs").json()
+        toc_before = next(item for item in before_cfg["systems"] if item["key"] == "TOC")
+        default_toc_recipients = list(toc_before["default_recipients"])
+        assert toc_before["recipients"] == default_toc_recipients
+        assert toc_before["recipients_overridden"] is False
+
+        # 1) 管理员修改 TOC 白名单（含重复项自动去重）
+        r_upd = admin.put(
+            "/api/admin/system-configs/TOC/recipients",
+            json={"recipients": ["ops-a@example.com", "ops-b@example.com", "ops-a@example.com"]},
+        )
+        assert r_upd.status_code == 200, r_upd.text
+        assert r_upd.json() == {
+            "ok": True,
+            "system_key": "TOC",
+            "recipients": ["ops-a@example.com", "ops-b@example.com"],
+            "recipients_overridden": True,
+        }
+
+        # system-configs 实时反映覆写与默认值
+        after_cfg = admin.get("/api/admin/system-configs").json()
+        toc_after = next(item for item in after_cfg["systems"] if item["key"] == "TOC")
+        assert toc_after["recipients"] == ["ops-a@example.com", "ops-b@example.com"]
+        assert toc_after["default_recipients"] == default_toc_recipients
+        assert toc_after["recipients_overridden"] is True
+
+        # 普通用户发信建议实时同步为管理员设定的白名单
+        sugg = plain_user.get(f"/api/jobs/{job_id}/email-suggestions").json()["suggestions"]
+        assert sugg == [{"name": toc_doc.name, "recipients": ["ops-a@example.com", "ops-b@example.com"]}]
+
+        # 普通用户从白名单里删减只发一人 -> 放行 200
+        ok_send = plain_user.post(
+            f"/api/jobs/{job_id}/send-email",
+            json={"files": [{"name": toc_doc.name, "recipients": ["ops-a@example.com"]}]},
+        )
+        assert ok_send.status_code == 200, ok_send.text
+
+        # 普通用户尝试越权添加未在当前白名单中的外部邮箱 -> 403
+        blocked_ext = plain_user.post(
+            f"/api/jobs/{job_id}/send-email",
+            json={"files": [{"name": toc_doc.name, "recipients": ["ops-a@example.com", "evil@outside.com"]}]},
+        )
+        assert blocked_ext.status_code == 403
+
+        # 2) 管理员刻意清空 TOC 白名单为 []：不回退 report.json 默认值，普通用户发信全部 403
+        r_empty = admin.put("/api/admin/system-configs/TOC/recipients", json={"recipients": []})
+        assert r_empty.status_code == 200
+        assert r_empty.json()["recipients"] == []
+        assert r_empty.json()["recipients_overridden"] is True
+        assert plain_user.get(f"/api/jobs/{job_id}/email-suggestions").json()["suggestions"][0]["recipients"] == []
+        assert plain_user.post(
+            f"/api/jobs/{job_id}/send-email",
+            json={"files": [{"name": toc_doc.name, "recipients": ["ops-a@example.com"]}]},
+        ).status_code == 403
+
+        # 3) 恢复默认白名单
+        r_reset = admin.put("/api/admin/system-configs/TOC/recipients", json={"reset": True})
+        assert r_reset.status_code == 200
+        assert r_reset.json()["recipients"] == default_toc_recipients
+        assert r_reset.json()["recipients_overridden"] is False
+        assert plain_user.get(f"/api/jobs/{job_id}/email-suggestions").json()["suggestions"][0]["recipients"] == (
+            default_toc_recipients
+        )
+
+        # 4) 中文 sys_key（5GTob月巡检）也能正常覆写与恢复
+        r_cn = admin.put(
+            "/api/admin/system-configs/5GTob月巡检/recipients",
+            json={"recipients": ["monthly@example.com"]},
+        )
+        assert r_cn.status_code == 200 and r_cn.json()["recipients"] == ["monthly@example.com"]
+        assert admin.put("/api/admin/system-configs/5GTob月巡检/recipients", json={"reset": True}).status_code == 200
+    finally:
+        admin.put("/api/admin/system-configs/TOC/recipients", json={"reset": True})
+        admin.put("/api/admin/system-configs/5GTob月巡检/recipients", json={"reset": True})
+        admin.delete(f"/api/admin/jobs/{job_id}")
+
+
+def test_admin_user_management_role_status_delete_and_guards(admin, client, app_module):
+    import json as _json
+
+    from backend.config import LOCAL_USERNAME, config, now_local
+    from backend.db import db_session
+    from backend.security import hash_password
+
+    admin_me = admin.get("/api/auth/me").json()
+    assert admin_me["is_active"] is True
+
+    # 1) 创建用户密码不足 8 位返 400
+    assert admin.post(
+        "/api/admin/users",
+        json={"username": "short-pwd-user", "password": "1234567", "is_admin": False},
+    ).status_code == 400
+
+    # 创建两个测试用户：一个用来验证角色切换/停用/删除，一个用来验证有关联任务时返 409
+    assert admin.post(
+        "/api/admin/users",
+        json={"username": "u-lifecycle", "password": "UserPass123!", "is_admin": False},
+    ).status_code == 200
+    assert admin.post(
+        "/api/admin/users",
+        json={"username": "u-with-job", "password": "UserPass123!", "is_admin": False},
+    ).status_code == 200
+
+    users = {u["username"]: u for u in admin.get("/api/admin/users").json()}
+    u_life = users["u-lifecycle"]
+    u_job = users["u-with-job"]
+    assert u_life["is_active"] is True and u_life["job_count"] == 0
+    assert u_job["is_active"] is True and u_job["job_count"] == 0
+
+    # 2) 防呆保护：不能修改自己角色、不能停用自己、不能删除自己
+    assert admin.put(f"/api/admin/users/{admin_me['id']}/role", json={"is_admin": False}).status_code == 400
+    assert admin.put(f"/api/admin/users/{admin_me['id']}/status", json={"is_active": False}).status_code == 400
+    assert admin.delete(f"/api/admin/users/{admin_me['id']}").status_code == 400
+
+    # 3) 防呆保护：不能降权/停用/删除 local 账号
+    local_id: int | None = None
+    with db_session() as conn:
+        with conn:
+            cur = conn.execute(
+                "INSERT INTO users (username, password_hash, is_admin, is_active, created_at) VALUES (?, ?, 1, 1, ?)",
+                (LOCAL_USERNAME, hash_password("LocalSecret123!"), now_local().isoformat()),
+            )
+            local_id = int(cur.lastrowid)
+    try:
+        assert admin.put(f"/api/admin/users/{local_id}/role", json={"is_admin": False}).status_code == 400
+        assert admin.put(f"/api/admin/users/{local_id}/status", json={"is_active": False}).status_code == 400
+        assert admin.delete(f"/api/admin/users/{local_id}").status_code == 400
+    finally:
+        with db_session() as conn:
+            with conn:
+                conn.execute("DELETE FROM users WHERE id = ?", (local_id,))
+
+    # 4) 角色切换：普通用户 -> 管理员 -> 普通用户
+    u_cli = type(client)(client.app)
+    assert u_cli.post("/api/auth/login", json={"username": "u-lifecycle", "password": "UserPass123!"}).status_code == 200
+    assert u_cli.get("/api/admin/users").status_code == 403
+
+    r_promote = admin.put(f"/api/admin/users/{u_life['id']}/role", json={"is_admin": True})
+    assert r_promote.status_code == 200 and r_promote.json()["is_admin"] is True
+    assert u_cli.get("/api/admin/users").status_code == 200
+
+    # 降回普通用户
+    r_demote = admin.put(f"/api/admin/users/{u_life['id']}/role", json={"is_admin": False})
+    assert r_demote.status_code == 200 and r_demote.json()["is_admin"] is False
+    assert u_cli.get("/api/admin/users").status_code == 403
+
+    # 5) 停用账号：立即踢出在线会话（401）并阻止登录（403）
+    r_disable = admin.put(f"/api/admin/users/{u_life['id']}/status", json={"is_active": False})
+    assert r_disable.status_code == 200 and r_disable.json()["is_active"] is False
+    assert u_cli.get("/api/auth/me").status_code == 401
+
+    login_blocked = type(client)(client.app).post(
+        "/api/auth/login", json={"username": "u-lifecycle", "password": "UserPass123!"}
+    )
+    assert login_blocked.status_code == 403
+    assert "停用" in login_blocked.json()["detail"]
+
+    # 重新启用后恢复正常登录
+    r_enable = admin.put(f"/api/admin/users/{u_life['id']}/status", json={"is_active": True})
+    assert r_enable.status_code == 200 and r_enable.json()["is_active"] is True
+    assert u_cli.post("/api/auth/login", json={"username": "u-lifecycle", "password": "UserPass123!"}).status_code == 200
+
+    # 6) 给 u-with-job 写入一条任务：用户列表 job_count 反映为 1，且删除该用户返回 409
+    job_id = "20260725-user-del-409"
+    ts = now_local().isoformat()
+    with db_session() as conn:
+        with conn:
+            conn.execute(
+                """
+                INSERT INTO jobs (
+                    id, user_id, status, progress, status_detail, input_path, output_path,
+                    created_at, finished_at, generated_files, report_date, selected_systems
+                ) VALUES (?, ?, 'completed', 100, '完成', '', ?, ?, ?, '[]', '2026-07-25', '["TOC"]')
+                """,
+                (job_id, u_job["id"], str(config.report_dir / job_id), ts, ts),
+            )
+    users_after_job = {u["username"]: u for u in admin.get("/api/admin/users").json()}
+    assert users_after_job["u-with-job"]["job_count"] == 1
+
+    del_conflict = admin.delete(f"/api/admin/users/{u_job['id']}")
+    assert del_conflict.status_code == 409
+    assert "停用账号" in del_conflict.json()["detail"]
+
+    # 清理任务后允许安全删除
+    assert admin.delete(f"/api/admin/jobs/{job_id}").status_code == 200
+    assert admin.delete(f"/api/admin/users/{u_job['id']}").status_code == 200
+
+    # 7) 无关联任务用户（含在线会话和审计记录）删除成功，会话清空且原审计日志保留
+    r_del_life = admin.delete(f"/api/admin/users/{u_life['id']}")
+    assert r_del_life.status_code == 200
+    assert u_cli.get("/api/auth/me").status_code == 401
+    remaining_names = {u["username"] for u in admin.get("/api/admin/users").json()}
+    assert "u-lifecycle" not in remaining_names
+    assert "u-with-job" not in remaining_names
+
+    # 8) 审计动作枚举包含全部 8 个新增动作
+    actions = set(admin.get("/api/admin/audits").json()["actions"])
+    assert {
+        "smtp_config_updated",
+        "smtp_config_reset",
+        "smtp_test_sent",
+        "system_recipients_updated",
+        "system_recipients_reset",
+        "user_role_updated",
+        "user_status_updated",
+        "user_deleted",
+    }.issubset(actions)
+
+
+def test_database_migration_backward_compatible_with_legacy_users_table(tmp_path):
+    """旧库缺少 users.is_active 与新配置表时，initialize 演进无损且旧用户默认启用。"""
+    import sqlite3
+
+    from backend.db import SCHEMA, _add_missing_columns
+
+    legacy_db = tmp_path / "legacy_app.db"
+    with sqlite3.connect(legacy_db) as conn:
+        conn.row_factory = sqlite3.Row
+        conn.execute(
+            """
+            CREATE TABLE users (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                username TEXT NOT NULL UNIQUE,
+                password_hash TEXT NOT NULL,
+                is_admin INTEGER NOT NULL DEFAULT 0,
+                created_at TEXT NOT NULL,
+                last_login_at TEXT
+            )
+            """
+        )
+        conn.execute(
+            "INSERT INTO users (username, password_hash, is_admin, created_at) VALUES ('old-admin', 'hash', 1, '2026-01-01')"
+        )
+        conn.executescript(SCHEMA)
+        _add_missing_columns(conn)
+
+        # 旧用户自动获得 is_active=1
+        row = conn.execute("SELECT username, is_active FROM users WHERE username = 'old-admin'").fetchone()
+        assert row["is_active"] == 1
+
+        # 模拟旧镜像 85c2f25 回退写入（不显式指定 is_active 列）仍可正常插入
+        conn.execute(
+            "INSERT INTO users (username, password_hash, is_admin, created_at) VALUES ('rollback-user', 'hash', 0, '2026-01-02')"
+        )
+        row2 = conn.execute("SELECT username, is_active FROM users WHERE username = 'rollback-user'").fetchone()
+        assert row2["is_active"] == 1
+
+        # 新表已存在
+        tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
+        assert {"app_settings", "system_recipient_overrides"}.issubset(tables)

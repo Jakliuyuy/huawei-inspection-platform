@@ -36,6 +36,7 @@ def get_user_by_session(token: str | None) -> sqlite3.Row | None:
             SELECT users.* FROM sessions
             JOIN users ON users.id = sessions.user_id
             WHERE sessions.token_hash = ? AND sessions.expires_at > ?
+              AND COALESCE(users.is_active, 1) = 1
             """,
             (hash_token(token), now_local().isoformat()),
         ).fetchone()

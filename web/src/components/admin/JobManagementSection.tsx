@@ -82,7 +82,7 @@ export function JobManagementSection({
     {
       title: '任务 ID 与报告期',
       dataIndex: 'id',
-      width: 176,
+      width: 158,
       render: (id: string, record) => (
         <div className={styles.jobCellStack}>
           <Link to={`/tasks/${id}`} className={styles.taskLink}>
@@ -127,7 +127,7 @@ export function JobManagementSection({
     {
       title: '提交人',
       dataIndex: 'username',
-      width: 118,
+      width: 100,
       render: (username: string) => (
         <span className={styles.userRowLabel}>
           <span className={`${styles.avatarBadge} ${styles.avatarBadgeNeutral}`}>
@@ -139,7 +139,7 @@ export function JobManagementSection({
     },
     {
       title: '状态与耗时',
-      width: 142,
+      width: 126,
       render: (_, record) => (
         <div className={styles.jobCellStack}>
           <div>
@@ -153,19 +153,19 @@ export function JobManagementSection({
     },
     {
       title: '产出报告',
-      width: 88,
+      width: 82,
       render: (_, record) => (
         <span className={styles.countPill}>{record.generated_files.length} 份</span>
       ),
     },
     {
       title: '创建时间',
-      width: 162,
+      width: 184,
       render: (_, record) => <TimeText value={record.created_at} />,
     },
     {
       title: '操作',
-      width: 172,
+      width: 174,
       render: (_, record) => {
         const deletable = canDeleteJob(record)
         return (

@@ -753,7 +753,7 @@ export function SystemConfigSection({
     {
       title: '内置巡检系统与周期',
       key: 'system',
-      width: 270,
+      width: 225,
       render: (_, record) => {
         const badge = resolveSystemPeriodBadge(record)
         const badgeClass = [
@@ -786,7 +786,7 @@ export function SystemConfigSection({
     {
       title: '目录识别别名',
       key: 'aliases',
-      width: 215,
+      width: 148,
       render: (_, record) => {
         const aliases = record.dir_aliases.length > 0 ? record.dir_aliases : [record.key]
         const visible = aliases.slice(0, 3)
@@ -810,7 +810,7 @@ export function SystemConfigSection({
     {
       title: 'Word 模板状态与体积',
       key: 'template',
-      width: 225,
+      width: 195,
       render: (_, record) => (
         <div className={styles.templateCell}>
           <MonoText ellipsis title={record.template}>
@@ -832,9 +832,9 @@ export function SystemConfigSection({
       ),
     },
     {
-      title: '纳管设备规模',
+      title: '纳管设备',
       key: 'hosts',
-      width: 140,
+      width: 118,
       render: (_, record) =>
         record.unconfigured_hosts ? (
           <span className={styles.cyanDynamicPill}>
@@ -893,16 +893,20 @@ export function SystemConfigSection({
     {
       title: '操作',
       key: 'actions',
-      width: 120,
+      width: 112,
       render: (_, record) => (
-        <Button
-          type="link"
-          size="small"
-          icon={<EditOutlined />}
-          onClick={() => setEditingSystem(record)}
-        >
-          编辑白名单
-        </Button>
+        <div className={styles.userActions}>
+          <Button
+            type="link"
+            size="small"
+            icon={<EditOutlined />}
+            autoInsertSpace={false}
+            className={styles.compactActionBtn}
+            onClick={() => setEditingSystem(record)}
+          >
+            编辑白名单
+          </Button>
+        </div>
       ),
     },
   ]
@@ -1007,7 +1011,7 @@ export function SystemConfigSection({
             dataSource={filteredSystems}
             loading={loading}
             pagination={false}
-            scroll={{ x: 1080 }}
+            scroll={{ x: 960 }}
             locale={{
               emptyText: (
                 <EmptyState

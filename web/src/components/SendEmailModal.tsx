@@ -321,7 +321,7 @@ export function SendEmailModal({
       title: '巡检报告文档',
       dataIndex: 'name',
       key: 'name',
-      width: 260,
+      width: 250,
       render: (name: string, record: FileMailEntry) => {
         const errReason = failedErrorMap[name]
         const failed = Boolean(errReason)
@@ -360,14 +360,9 @@ export function SendEmailModal({
       render: (_: unknown, record: FileMailEntry) => {
         if (record.allowed.length === 0) {
           return (
-            <div className={styles.emptyWhitelistRow}>
-              <Tag color="warning" variant="filled">
-                未配置白名单
-              </Tag>
-              <span className={styles.emptyWhitelistHint}>
-                系统未配置该报告的允许收件人，自动跳过投递
-              </span>
-            </div>
+            <span className={styles.emptyWhitelistHint}>
+              系统未配置允许收件人，已自动跳过投递
+            </span>
           )
         }
 
@@ -430,7 +425,7 @@ export function SendEmailModal({
     {
       title: '投递状态',
       key: 'status',
-      width: 124,
+      width: 118,
       render: (_: unknown, record: FileMailEntry) => {
         if (record.allowed.length === 0) {
           return (
@@ -465,17 +460,14 @@ export function SendEmailModal({
       open={open}
       onCancel={onCancel}
       footer={null}
-      width={880}
+      width={860}
+      centered
       destroyOnHidden
       closable={!sending}
       maskClosable={false}
       keyboard={!sending}
     >
       <div className={styles.modalStack}>
-        <p className={styles.modalLead}>
-          收件人严格受限于服务端白名单配置；点击邮箱胶囊即可按需启停单次收件人，杜绝越权或手误输入报错。
-        </p>
-
         {/* 顶部汇总栏与全局快捷按钮 */}
         <div className={styles.summaryBar}>
           <div className={styles.summaryMetrics}>
@@ -489,7 +481,7 @@ export function SendEmailModal({
             </span>
             {unconfiguredEntries.length > 0 && (
               <span className={styles.summarySkipHint}>
-                （{unconfiguredEntries.length} 份无白名单已自动禁用）
+                （{unconfiguredEntries.length} 份无白名单已自动跳过）
               </span>
             )}
           </div>
@@ -522,22 +514,6 @@ export function SendEmailModal({
                 <span className={styles.noticeTitle}>未能读取服务端收件人白名单配置</span>
                 <span className={styles.noticeDesc}>
                   请关闭窗口后重新打开重试；若持续出现，请联系平台管理员检查系统白名单配置。
-                </span>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {!suggestionFailed && unconfiguredEntries.length > 0 && (
-          <div className={`${styles.noticeBanner} ${styles.noticeWarning}`}>
-            <div className={styles.noticeContent}>
-              <ExclamationCircleFilled className={styles.noticeIconWarn} />
-              <div className={styles.noticeTextWrap}>
-                <span className={styles.noticeTitle}>
-                  存在 {unconfiguredEntries.length} 份报告尚未配置白名单收件人
-                </span>
-                <span className={styles.noticeDesc}>
-                  已自动禁用勾选：{unconfiguredEntries.map((e) => e.name).join('、')}
                 </span>
               </div>
             </div>

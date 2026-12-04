@@ -16,6 +16,7 @@ import {
   Button,
   Grid,
   Input,
+  Progress,
   Result,
   Segmented,
   Steps,
@@ -31,7 +32,6 @@ import {
   EmptyState,
   LiveIndicator,
   PageSkeleton,
-  RingGauge,
   StatusTag,
   TimeText,
 } from '../components/common'
@@ -341,158 +341,44 @@ export function TaskDetailPage() {
   const scopeLabels = resolveJobSystemLabels(job)
   const hasAuditSummary = sortedAuditGroups.length > 0
 
-  // 右侧 RingGauge 参数计算
-  let gaugePercent = job.progress
-  let gaugeLabel = `${job.progress}%`
-  let gaugeSublabel = '实时进度'
-  let gaugeTone: 'cyan' | 'success' | 'warning' | 'error' | 'primary' = 'cyan'
-  let gaugeTitle = '流水线执行进度'
-  let gaugeCaption = job.status_detail || '正在等待巡检工作线程处理'
+  const rateToneClass =
+    auditTotals.failed === 0
+      ? styles.metaRateOk
+      : auditTotals.hitRate >= 80
+        ? styles.metaRateWarn
+        : styles.metaRateFail
 
-  if (!jobIsActive) {
-    if (hasAuditSummary && auditTotals.total > 0) {
-      gaugePercent = auditTotals.hitRate
-      gaugeLabel = `${auditTotals.hitRate}%`
-      gaugeSublabel = `${auditTotals.matched}/${auditTotals.total}`
-      gaugeTone =
-        auditTotals.failed === 0
-          ? 'success'
-          : auditTotals.hitRate >= 80
-            ? 'warning'
-            : 'error'
-      gaugeTitle = '设备匹配命中率'
-      gaugeCaption =
-        auditTotals.failed === 0
-          ? `全部 ${auditTotals.matched} 台目标设备均已命中日志`
-          : `命中 ${auditTotals.matched} 台 · 缺失 ${auditTotals.failed} 台需核查`
-    } else if (job.status === 'failed') {
-      gaugePercent = job.progress
-      gaugeLabel = `${job.progress}%`
-      gaugeSublabel = '异常中断'
-      gaugeTone = 'error'
-      gaugeTitle = '任务执行阻断'
-      gaugeCaption = '请参考下方诊断横幅排查原因'
-    } else {
-      gaugePercent = 100
-      gaugeLabel = `${job.generated_files.length}份`
-      gaugeSublabel = '报告就绪'
-      gaugeTone = 'success'
-      gaugeTitle = '报告交付就绪'
-      gaugeCaption = `已归档 ${job.generated_files.length} 份标准化巡检报告`
-    }
-  }
+  const auditStrokeColor =
+    auditTotals.failed === 0
+      ? 'var(--app-success)'
+      : auditTotals.hitRate >= 80
+        ? 'var(--app-warning)'
+        : 'var(--app-error)'
 
   return (
     <div className={styles.pageStack}>
       {/* 1. 顶部任务英雄状态舱（Job Hero Pod）+ 六步流水线 */}
       <section className={styles.heroPod}>
         <div className={styles.heroTop}>
-          <div className={styles.heroLeft}>
-            <Breadcrumb
-              items={[
-                { title: <Link to="/dashboard">态势工作台</Link> },
-                { title: '任务诊断与交付中心' },
-              ]}
-            />
-
-            <div className={styles.heroIdentity}>
-              <div className={styles.heroTitleRow}>
-                <h1 className={styles.heroJobId}>{job.id}</h1>
-                <CopyTextButton text={job.id} tooltip="复制任务 ID" />
-                <StatusTag status={job.status} label={job.status_label} />
-                {jobIsActive && <LiveIndicator active label="3s 实时追踪" />}
-              </div>
-              <p className={styles.heroStageText}>
-                {job.status_detail || '巡检任务已载入'}
-              </p>
-            </div>
-
-            <div className={styles.metaGrid}>
-              <div className={styles.metaItem}>
-                <span className={styles.metaLabel}>提交人</span>
-                <span className={styles.metaValue}>{job.username || '本地工作站'}</span>
-              </div>
-
-              <div className={styles.metaItem}>
-                <span className={styles.metaLabel}>报告日期</span>
-                <span className={`${styles.metaValue} ${styles.metaMono}`}>
-                  {job.report_date || '—'}
-                </span>
-              </div>
-
-              <div className={styles.metaItem}>
-                <span className={styles.metaLabel}>执行耗时</span>
-                <div className={styles.metaValue}>
-                  <span className={styles.metaMono}>
-                    {formatDuration(job.started_at, job.finished_at)}
-                  </span>
-                  <span className={styles.metaSubtle}>
-                    (<TimeText value={job.finished_at ?? job.created_at} />)
-                  </span>
-                </div>
-              </div>
-
-              <div className={styles.metaItem}>
-                <span className={styles.metaLabel}>日志根目录</span>
-                {job.log_root ? (
-                  <div className={styles.logRootRow}>
-                    <Tooltip title={job.log_root}>
-                      <span className={styles.logRootText}>{job.log_root}</span>
-                    </Tooltip>
-                    <CopyTextButton text={job.log_root} tooltip="复制日志根目录路径" />
-                  </div>
-                ) : (
-                  <span className={styles.metaSubtle}>—</span>
-                )}
-              </div>
-
-              <div className={`${styles.metaItem} ${styles.metaItemFull}`}>
-                <span className={styles.metaLabel}>巡检生成范围</span>
-                <div className={styles.scopeCapsules}>
-                  {job.locked_versions && job.locked_versions.length > 0
-                    ? job.locked_versions.map((lv) => (
-                        <span
-                          key={`${lv.system_key}-${lv.version}`}
-                          className={`${styles.scopeTag} ${styles.scopeTagLocked}`}
-                        >
-                          <LockOutlined />
-                          <span>{lv.display_name || lv.system_key}</span>
-                          <span className={styles.lockedVerCode}>v{lv.version}</span>
-                        </span>
-                      ))
-                    : scopeLabels.map((label) => {
-                        const isAll = job.selected_systems.length === 0
-                        const isMonthly =
-                          label.includes('5GToB') || label.includes('月巡检')
-                        const tagClass = isAll
-                          ? `${styles.scopeTag} ${styles.scopeTagAll}`
-                          : isMonthly
-                            ? `${styles.scopeTag} ${styles.scopeTagMonthly}`
-                            : styles.scopeTag
-                        return (
-                          <span key={label} className={tagClass}>
-                            {label}
-                          </span>
-                        )
-                      })}
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div className={styles.heroRight}>
-            <div className={styles.gaugePanel}>
-              <RingGauge
-                percent={gaugePercent}
-                size={86}
-                strokeWidth={7}
-                tone={gaugeTone}
-                label={gaugeLabel}
-                sublabel={gaugeSublabel}
+          <div className={styles.heroHeaderBar}>
+            <div className={styles.heroHeaderLeft}>
+              <Breadcrumb
+                items={[
+                  { title: <Link to="/dashboard">态势工作台</Link> },
+                  { title: '任务诊断与交付中心' },
+                ]}
               />
-              <div className={styles.gaugeInfo}>
-                <span className={styles.gaugeTitle}>{gaugeTitle}</span>
-                <span className={styles.gaugeCaption}>{gaugeCaption}</span>
+
+              <div className={styles.heroIdentity}>
+                <div className={styles.heroTitleRow}>
+                  <h1 className={styles.heroJobId}>{job.id}</h1>
+                  <CopyTextButton text={job.id} tooltip="复制任务 ID" />
+                  <StatusTag status={job.status} label={job.status_label} />
+                  {jobIsActive && <LiveIndicator active label="3s 实时追踪" />}
+                </div>
+                <p className={styles.heroStageText}>
+                  {job.status_detail || '巡检任务已载入'}
+                </p>
               </div>
             </div>
 
@@ -523,15 +409,146 @@ export function TaskDetailPage() {
               </Tooltip>
             </div>
           </div>
+
+          <div className={styles.metaGrid}>
+            <div className={styles.metaItem}>
+              <span className={styles.metaLabel}>提交人</span>
+              <span className={styles.metaValue}>{job.username || '本地工作站'}</span>
+            </div>
+
+            <div className={styles.metaItem}>
+              <span className={styles.metaLabel}>报告日期</span>
+              <span className={`${styles.metaValue} ${styles.metaMono}`}>
+                {job.report_date || '—'}
+              </span>
+            </div>
+
+            <div className={styles.metaItem}>
+              <span className={styles.metaLabel}>执行耗时</span>
+              <div className={styles.metaValue}>
+                <span className={styles.metaMono}>
+                  {formatDuration(job.started_at, job.finished_at)}
+                </span>
+                <span className={styles.metaSubtle}>
+                  (<TimeText value={job.finished_at ?? job.created_at} />)
+                </span>
+              </div>
+            </div>
+
+            <div className={styles.metaItem}>
+              <span className={styles.metaLabel}>交付报告</span>
+              <span className={`${styles.metaValue} ${styles.metaMono}`}>
+                {job.generated_files.length} 份 DOCX
+              </span>
+            </div>
+
+            <div className={styles.metaItem}>
+              <span className={styles.metaLabel}>设备匹配命中率</span>
+              {jobIsActive ? (
+                <div className={styles.metaValue}>
+                  <span className={`${styles.metaMono} ${styles.metaRateActive}`}>
+                    {job.progress}%
+                  </span>
+                  <span className={styles.metaSubtle}>执行中</span>
+                </div>
+              ) : hasAuditSummary && auditTotals.total > 0 ? (
+                <div className={styles.metaValue}>
+                  <span className={`${styles.metaMono} ${rateToneClass}`}>
+                    {auditTotals.hitRate}% ({auditTotals.matched}/{auditTotals.total})
+                  </span>
+                  {auditTotals.failed > 0 ? (
+                    <span
+                      className={`${styles.metaRateBadge} ${
+                        auditTotals.hitRate >= 80
+                          ? styles.metaRateBadgeWarn
+                          : styles.metaRateBadgeFail
+                      }`}
+                    >
+                      缺 {auditTotals.failed}
+                    </span>
+                  ) : (
+                    <span className={`${styles.metaRateBadge} ${styles.metaRateBadgeOk}`}>
+                      全命中
+                    </span>
+                  )}
+                </div>
+              ) : hasAuditSummary ? (
+                <span className={`${styles.metaValue} ${styles.metaRateDynamic}`}>
+                  按实到生成
+                </span>
+              ) : job.status === 'failed' ? (
+                <span className={`${styles.metaValue} ${styles.metaMono} ${styles.metaRateFail}`}>
+                  中断 ({job.progress}%)
+                </span>
+              ) : (
+                <span className={`${styles.metaValue} ${styles.metaSubtle}`}>暂无审计</span>
+              )}
+            </div>
+
+            <div className={`${styles.metaItemFull} ${styles.metaSplitRow}`}>
+              <div className={styles.metaScopeCol}>
+                <span className={styles.metaLabel}>巡检生成范围</span>
+                <div className={styles.scopeCapsules}>
+                  {job.locked_versions && job.locked_versions.length > 0
+                    ? job.locked_versions.map((lv) => (
+                        <span
+                          key={`${lv.system_key}-${lv.version}`}
+                          className={`${styles.scopeTag} ${styles.scopeTagLocked}`}
+                        >
+                          <LockOutlined />
+                          <span>{lv.display_name || lv.system_key}</span>
+                          <span className={styles.lockedVerCode}>v{lv.version}</span>
+                        </span>
+                      ))
+                    : scopeLabels.map((label) => {
+                        const isAll = job.selected_systems.length === 0
+                        const isMonthly =
+                          label.includes('5GToB') || label.includes('月巡检')
+                        const tagClass = isAll
+                          ? `${styles.scopeTag} ${styles.scopeTagAll}`
+                          : isMonthly
+                            ? `${styles.scopeTag} ${styles.scopeTagMonthly}`
+                            : styles.scopeTag
+                        return (
+                          <span key={label} className={tagClass}>
+                            {label}
+                          </span>
+                        )
+                      })}
+                </div>
+              </div>
+
+              <div className={styles.metaLogRootCol}>
+                <span className={styles.metaLabel}>日志根目录</span>
+                {job.log_root ? (
+                  <div className={styles.logRootRow}>
+                    <Tooltip title={job.log_root}>
+                      <span className={styles.logRootText}>{job.log_root}</span>
+                    </Tooltip>
+                    <CopyTextButton text={job.log_root} tooltip="复制日志根目录路径" />
+                  </div>
+                ) : (
+                  <span className={styles.metaSubtle}>—</span>
+                )}
+              </div>
+            </div>
+          </div>
         </div>
 
-        {steps.length > 0 && (
+        {(steps.length > 0 || jobIsActive) && (
           <div className={styles.pipelineDock}>
-            <Steps
-              size="small"
-              orientation={screens.xl ? 'horizontal' : 'vertical'}
-              items={steps}
-            />
+            {jobIsActive && (
+              <div className={styles.pipelineProgressWrap}>
+                <Progress percent={job.progress} size="small" status="active" />
+              </div>
+            )}
+            {steps.length > 0 && (
+              <Steps
+                size="small"
+                orientation={screens.xl ? 'horizontal' : 'vertical'}
+                items={steps}
+              />
+            )}
           </div>
         )}
 
@@ -664,11 +681,36 @@ export function TaskDetailPage() {
         <div className={styles.sectionHeader}>
           <div className={styles.sectionTitleGroup}>
             <h2 className={styles.sectionTitle}>设备匹配审计诊断台</h2>
-            {hasAuditSummary && (
-              <span className={styles.sectionCountPill}>
-                {auditTotals.matched}/{auditTotals.total} 命中
-              </span>
-            )}
+            {hasAuditSummary &&
+              (auditTotals.total > 0 ? (
+                <>
+                  <span className={styles.sectionCountPill}>
+                    命中 {auditTotals.matched} / {auditTotals.total} 台 ({auditTotals.hitRate}%)
+                  </span>
+                  <div className={styles.auditHeaderProgress}>
+                    <Progress
+                      percent={auditTotals.hitRate}
+                      size={[108, 6]}
+                      showInfo={false}
+                      strokeColor={auditStrokeColor}
+                    />
+                  </div>
+                  {auditTotals.failed > 0 ? (
+                    <Tag
+                      color={auditTotals.hitRate >= 80 ? 'warning' : 'error'}
+                      variant="filled"
+                    >
+                      缺 {auditTotals.failed} 台
+                    </Tag>
+                  ) : (
+                    <Tag color="success" variant="filled">
+                      全部命中
+                    </Tag>
+                  )}
+                </>
+              ) : (
+                <span className={styles.sectionCountPill}>按实到日志动态匹配</span>
+              ))}
           </div>
           {hasAuditSummary && (
             <div>

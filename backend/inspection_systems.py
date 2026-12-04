@@ -50,48 +50,79 @@ def _safe_key(value: str) -> str:
     return key
 
 
+def _build_bootstrap_snapshot(key: str, info: dict[str, Any], template_copy: Path) -> dict[str, Any]:
+    try:
+        snapshot = parse_template(
+            template_copy,
+            system_key=key,
+            display_name=info.get("display_name", key),
+        )
+        for device in snapshot["devices"]:
+            table_key = (
+                str(device["table_index"] + 1)
+                if isinstance(device.get("table_index"), int)
+                else str(device["order"])
+            )
+            configured_name = info.get("hosts", {}).get(table_key)
+            if configured_name:
+                device["name"] = configured_name
+        snapshot["is_english_name"] = bool(info.get("is_english_name", False))
+        snapshot["monthly"] = bool(info.get("monthly", False))
+        validate_snapshot(snapshot)
+        return snapshot
+    except (HTTPException, OSError, ValueError):
+        return _legacy_snapshot(key, info)
+
+
 def bootstrap_from_legacy() -> None:
-    """首次启动把固定 report.json 导入为草稿，重复启动不会覆盖管理员修改。"""
+    """首次启动把固定 report.json 导入为草稿，重复启动不会覆盖管理员修改。
+
+    若历史草稿 v1 因模板默认设备名冲突跌落成了 0 台设备，则在保持 draft 状态不变的前提下自动重解析补全。
+    """
     configs = load_config(config.config_path)
     with db_session() as conn:
         for key, info in configs.items():
             existing = conn.execute(
                 "SELECT id FROM inspection_systems WHERE system_key = ?", (key,)
             ).fetchone()
-            if existing:
-                continue
             now = now_local().isoformat()
+            template = config.template_dir / info.get("template", "")
+            artifact = config.system_artifact_dir / key / "v1"
+            template_copy = artifact / template.name
+            if existing:
+                empty_draft = conn.execute(
+                    """SELECT id, config_json, template_path FROM inspection_system_versions
+                    WHERE system_id = ? AND version = 1 AND status = 'draft'""",
+                    (existing["id"],),
+                ).fetchone()
+                if empty_draft:
+                    try:
+                        current_cfg = json.loads(empty_draft["config_json"] or "{}")
+                    except json.JSONDecodeError:
+                        current_cfg = {}
+                    if not current_cfg.get("devices"):
+                        source_tpl = Path(empty_draft["template_path"]) if empty_draft["template_path"] else template_copy
+                        if not source_tpl.is_file() and template.is_file():
+                            artifact.mkdir(parents=True, exist_ok=True)
+                            shutil.copy2(template, template_copy)
+                            source_tpl = template_copy
+                        if source_tpl.is_file():
+                            rebuilt = _build_bootstrap_snapshot(key, info, source_tpl)
+                            if rebuilt.get("devices"):
+                                conn.execute(
+                                    "UPDATE inspection_system_versions SET config_json = ?, updated_at = ? WHERE id = ?",
+                                    (json.dumps(rebuilt, ensure_ascii=False), now, empty_draft["id"]),
+                                )
+                continue
             conn.execute(
                 "INSERT INTO inspection_systems (system_key, display_name, created_at, updated_at) VALUES (?, ?, ?, ?)",
                 (key, info.get("display_name", key), now, now),
             )
             system_id = conn.execute("SELECT last_insert_rowid()").fetchone()[0]
-            template = config.template_dir / info.get("template", "")
-            artifact = config.system_artifact_dir / key / "v1"
             artifact.mkdir(parents=True, exist_ok=True)
-            template_copy = artifact / template.name
             if template.is_file():
                 shutil.copy2(template, template_copy)
-            try:
-                snapshot = parse_template(
-                    template_copy,
-                    system_key=key,
-                    display_name=info.get("display_name", key),
-                )
-                for device in snapshot["devices"]:
-                    table_key = (
-                        str(device["table_index"] + 1)
-                        if isinstance(device.get("table_index"), int)
-                        else str(device["order"])
-                    )
-                    configured_name = info.get("hosts", {}).get(table_key)
-                    if configured_name:
-                        device["name"] = configured_name
-                snapshot["is_english_name"] = bool(info.get("is_english_name", False))
-                snapshot["monthly"] = bool(info.get("monthly", False))
-                validate_snapshot(snapshot)
-            except (HTTPException, OSError, ValueError):
-                snapshot = _legacy_snapshot(key, info)
+            snapshot = _build_bootstrap_snapshot(key, info, template_copy)
             conn.execute(
                 """INSERT INTO inspection_system_versions
                 (system_id, version, status, source_mode, config_json, recipients_json, template_path, template_sha256, created_at, updated_at)

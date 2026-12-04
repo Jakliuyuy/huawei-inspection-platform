@@ -80,7 +80,32 @@ def parse_template(path: Path, *, system_key: str, display_name: str) -> dict[st
                     non_commands.append({"label": label, "result_cell": {"table": table_index, "row": row_index, "column": result_column if result_column is not None else min(command_column + 1, len(row.cells) - 1)}, "mode": "preserve", "value": "", "source_command": ""})
         devices.append({"order": len(devices) + 1, "name": name or f"设备{len(devices)+1}", "ip": ip, "driver": _guess_driver(commands), "commands": commands, "table_index": table_index})
     if not devices: raise HTTPException(400, "未在 DOCX 表格中识别到设备")
+    _deduplicate_device_names(devices)
     return {"system_key": system_key, "display_name": display_name, "template": path.name, "devices": devices, "non_command_rules": non_commands}
+
+
+def _deduplicate_device_names(devices: list[dict[str, Any]]) -> None:
+    """当模板中多台设备提取出相同默认名称（如 H3C/HUAWEI/Quidway）时，追加 IP 或序号区分。"""
+    counts: dict[str, int] = {}
+    for device in devices:
+        key = str(device.get("name", "")).strip().casefold()
+        counts[key] = counts.get(key, 0) + 1
+    used: set[str] = set()
+    for device in devices:
+        base = str(device.get("name", "")).strip() or f"设备{device.get('order', 1)}"
+        if counts.get(base.casefold(), 0) <= 1 and base.casefold() not in used:
+            used.add(base.casefold())
+            continue
+        ip = str(device.get("ip", "")).strip()
+        candidate = f"{base}-{ip}" if ip else f"{base}-{int(device.get('order', 1)):02d}"
+        if candidate.casefold() in used:
+            candidate = f"{base}-{int(device.get('order', 1)):02d}"
+        suffix = 2
+        while candidate.casefold() in used:
+            candidate = f"{base}-{int(device.get('order', 1)):02d}-{suffix}"
+            suffix += 1
+        device["name"] = candidate
+        used.add(candidate.casefold())
 
 def _find_command_columns(table) -> tuple[int, int | None, int | None]:
     """返回命令表头行及命令、结果列，兼容不同模板的列顺序。"""

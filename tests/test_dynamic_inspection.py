@@ -372,3 +372,45 @@ def test_locked_job_persists_audit_summary_on_success_and_failure(tmp_path: Path
         row_fail = conn.execute("SELECT status, audit_summary FROM jobs WHERE id='job-fail'").fetchone()
     assert row_fail["status"] == "failed"
     assert row_fail["audit_summary"] is not None
+
+
+def test_parse_template_deduplicates_default_names_and_repairs_empty_draft(tmp_path: Path, monkeypatch):
+    from backend import config as config_mod
+    from backend import db as db_mod
+    from backend import inspection_systems as sys_mod
+    from core.inspection_docx import validate_snapshot
+
+    repo_root = Path(__file__).resolve().parent.parent
+    data_root = tmp_path / "data"
+    monkeypatch.setattr(config_mod.config, "data_root", data_root)
+    monkeypatch.setattr(config_mod.config, "runtime_dir", data_root / "runtime")
+    monkeypatch.setattr(config_mod.config, "upload_dir", data_root / "uploads")
+    monkeypatch.setattr(config_mod.config, "report_dir", data_root / "reports")
+    monkeypatch.setattr(config_mod.config, "database_path", data_root / "runtime" / "app.db")
+    monkeypatch.setattr(config_mod.config, "system_artifact_dir", data_root / "inspection-systems")
+    monkeypatch.setattr(config_mod.config, "log_batch_dir", data_root / "log-batches")
+    monkeypatch.setattr(config_mod.config, "template_dir", repo_root / "assets" / "templates")
+    monkeypatch.setattr(config_mod.config, "config_path", repo_root / "config" / "report.json")
+
+    db_mod.initialize_database()
+    sys_mod.bootstrap_from_legacy()
+
+    systems = {item["system_key"]: item for item in sys_mod.list_systems()}
+    for key in ("NM1", "NM2"):
+        versions = sys_mod.list_versions(systems[key]["id"])
+        snap = versions[0]["config"]
+        assert len(snap["devices"]) == 19
+        validate_snapshot(snap)
+
+    # 模拟历史已损坏的 0 设备 draft，重新启动 bootstrap_from_legacy 应自动修复恢复 19 台设备
+    nm1_v1_id = sys_mod.list_versions(systems["NM1"]["id"])[0]["id"]
+    with db_mod.db_session() as conn:
+        with conn:
+            conn.execute(
+                "UPDATE inspection_system_versions SET config_json = ? WHERE id = ?",
+                (json.dumps({"system_key": "NM1", "display_name": "网管1系统网络设备", "devices": [], "non_command_rules": []}), nm1_v1_id),
+            )
+    sys_mod.bootstrap_from_legacy()
+    repaired = sys_mod.list_versions(systems["NM1"]["id"])[0]["config"]
+    assert len(repaired["devices"]) == 19
+    assert any(d["name"].startswith("H3C-10.") for d in repaired["devices"])

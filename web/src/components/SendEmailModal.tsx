@@ -15,6 +15,7 @@ import { useEffect, useMemo, useState } from 'react'
 
 import { isUnauthorized, request } from '../lib/api'
 import { formatBytes } from '../lib/format'
+import { isWeeklyReportFileName } from '../lib/job'
 import type { EmailSuggestion, JobFile } from '../lib/types'
 import { WordDocIcon } from './brand/BrandGraphics'
 import styles from './SendEmailModal.module.css'
@@ -336,6 +337,11 @@ export function SendEmailModal({
                 {name}
               </span>
               <div className={styles.fileSubMeta}>
+                {isWeeklyReportFileName(name) && (
+                  <Tag color="geekblue" variant="filled">
+                    周巡检
+                  </Tag>
+                )}
                 {record.sizeLabel && (
                   <span className={styles.fileSize}>{record.sizeLabel}</span>
                 )}

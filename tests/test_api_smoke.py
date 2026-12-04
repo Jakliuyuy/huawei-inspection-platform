@@ -1418,3 +1418,71 @@ def test_database_migration_backward_compatible_with_legacy_users_table(tmp_path
         # 新表已存在
         tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
         assert {"app_settings", "system_recipient_overrides"}.issubset(tables)
+
+
+def test_tob_friday_job_email_suggestions_and_mail_subject(admin):
+    """周五 TOB 任务端到端验证：自动生成日+周两份 DOCX，共享 TOB 白名单且邮件主题正确。"""
+    import time
+    from backend.jobs import require_locked_report
+    from backend.mail import build_email_subject, suggested_recipients_for_file
+    from core.report_service import GenerationSummary
+
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as zf:
+        zf.writestr(
+            "2026-09-04/TOB/TOB_CDFW101BHW-10.241.119.110_20260904_110000.log",
+            "<CDFW101BHW>display version\nHuawei VRP\n",
+        )
+    r_up = admin.post(
+        "/api/uploads",
+        files=[("files", ("tob-fri.zip", buf.getvalue(), "application/zip"))],
+    )
+    assert r_up.status_code == 200, r_up.text
+    upload_id = r_up.json()["upload_id"]
+
+    r_job = admin.post(
+        "/api/jobs",
+        json={"upload_id": upload_id, "systems": ["TOB"], "report_date": "2026-09-04"},
+    )
+    assert r_job.status_code == 200, r_job.text
+    job_id = r_job.json()["job_id"]
+
+    detail = None
+    for _ in range(80):
+        detail = admin.get(f"/api/jobs/{job_id}").json()
+        if detail["status"] in ("completed", "failed"):
+            break
+        time.sleep(0.05)
+
+    assert detail is not None and detail["status"] == "completed", detail
+    file_names = [f["name"] for f in detail["generated_files"]]
+    assert file_names == [
+        "TOB2026-09-04日巡检报告.docx",
+        "TOB2026-8.31-9.4周巡检报告.docx",
+    ]
+
+    r_sug = admin.get(f"/api/jobs/{job_id}/email-suggestions")
+    assert r_sug.status_code == 200
+    by_name = {item["name"]: item["recipients"] for item in r_sug.json()["suggestions"]}
+    assert by_name["TOB2026-8.31-9.4周巡检报告.docx"] == by_name["TOB2026-09-04日巡检报告.docx"]
+    assert by_name["TOB2026-8.31-9.4周巡检报告.docx"] == suggested_recipients_for_file(
+        "TOB2026-09-04日巡检报告.docx"
+    )
+    assert len(by_name["TOB2026-8.31-9.4周巡检报告.docx"]) > 0
+
+    assert build_email_subject(["TOB2026-8.31-9.4周巡检报告.docx"]) == "TOB2026-8.31-9.4周巡检报告"
+    assert (
+        build_email_subject(["TOB2026-09-04日巡检报告.docx", "TOB2026-8.31-9.4周巡检报告.docx"])
+        == "TOB网设备日/周巡检报告_9月4日"
+    )
+
+    # 动态锁定版本在周五生成 2 份 TOB 报告时应通过校验
+    summary = GenerationSummary(
+        target_date="2026-09-04",
+        log_root="/tmp/logs",
+        output_dir="/tmp/out",
+        generated_files=file_names,
+        audit_lines=[],
+    )
+    require_locked_report(summary, {"display_name": "TOB网络设备"}, expected_count=2)
+

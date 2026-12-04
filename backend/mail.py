@@ -10,20 +10,23 @@ from backend.email_service import get_system_recipients_for_file, is_valid_email
 from backend.mail_settings import get_all_recipient_overrides
 
 RE_COMPACT_DATE = re.compile(r"(\d{4})(\d{2})(\d{2})")
+RE_ISO_DATE = re.compile(r"(\d{4})-(\d{2})-(\d{2})")
 
 
 def _extract_date_str(file_name: str) -> tuple[str, str]:
-    m = RE_COMPACT_DATE.search(file_name)
+    m = RE_ISO_DATE.search(file_name) or RE_COMPACT_DATE.search(file_name)
     if m:
         month = str(int(m.group(2)))
         day = str(int(m.group(3)))
-        return m.group(0), f"{month}月{day}日"
+        return f"{m.group(1)}{m.group(2)}{m.group(3)}", f"{month}月{day}日"
     return "", ""
 
 
 def _extract_system_short(file_name: str) -> str:
     if file_name.startswith("TOC"):
         return "TOC"
+    if file_name.startswith("TOB") and "周巡检" in file_name:
+        return "TOB周巡检"
     if file_name.startswith("TOB"):
         return "TOB"
     if "西藏移动5GToB" in file_name:
@@ -50,12 +53,18 @@ def build_email_subject(file_names: list[str]) -> str:
     if len(file_names) == 1:
         return stem
 
-    shorts = [_extract_system_short(name) for name in file_names]
-    shorts = [s for s in shorts if s]
-    _, date_str = _extract_date_str(file_names[0])
+    shorts = list(dict.fromkeys(s for s in (_extract_system_short(name) for name in file_names) if s))
+    date_str = ""
+    for name in file_names:
+        _, extracted = _extract_date_str(name)
+        if extracted:
+            date_str = extracted
+            break
 
     if shorts:
         joined = "/".join(shorts)
+        if shorts == ["TOB", "TOB周巡检"] or shorts == ["TOB周巡检", "TOB"]:
+            return f"TOB网设备日/周巡检报告_{date_str}" if date_str else "TOB网设备日/周巡检报告"
         return f"{joined}网设备巡检报告_{date_str}" if date_str else f"{joined}网设备巡检报告"
 
     return f"巡检报告 - {'/'.join(file_names)}"

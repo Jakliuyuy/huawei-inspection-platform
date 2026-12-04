@@ -1378,15 +1378,38 @@
   color: var(--app-text);
 }
 
+.sysCardFooterStack {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding-top: 6px;
+  border-top: 1px solid var(--app-border-2);
+  min-width: 0;
+}
+
 .sysCardFooter {
   display: flex;
   align-items: center;
   gap: 7px;
-  padding-top: 6px;
-  border-top: 1px solid var(--app-border-2);
   min-width: 0;
   font-size: 11.5px;
   color: var(--app-text-2);
+}
+
+.sysCardFooterWeekly {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  font-size: 11.5px;
+  color: var(--app-text-2);
+}
+
+.outputCellStack {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
 }
 
 .rowMuted {

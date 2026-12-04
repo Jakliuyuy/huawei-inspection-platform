@@ -117,3 +117,63 @@ export function resolveNavKey(pathname: string, search?: string): string {
 export function fillOutputName(template: string, date: string): string {
   return template.replace('{date}', date)
 }
+
+function parseIsoYmd(dateText: string): { year: number; month: number; day: number } | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateText.trim())
+  if (!m) return null
+  const year = Number(m[1])
+  const month = Number(m[2])
+  const day = Number(m[3])
+  const dt = new Date(Date.UTC(year, month - 1, day))
+  if (
+    dt.getUTCFullYear() !== year ||
+    dt.getUTCMonth() + 1 !== month ||
+    dt.getUTCDate() !== day
+  ) {
+    return null
+  }
+  return { year, month, day }
+}
+
+/** 判断 YYYY-MM-DD 是否为周五（与后端 core/report_service.py 保持一致） */
+export function isFridayDate(dateText: string): boolean {
+  const parsed = parseIsoYmd(dateText)
+  if (!parsed) return false
+  const dt = new Date(Date.UTC(parsed.year, parsed.month - 1, parsed.day))
+  return dt.getUTCDay() === 5
+}
+
+/** 计算周五对应的周一至周五自然日期区间（月日不补零，跨年带双年份） */
+export function formatWeeklyDateRange(dateText: string): string | null {
+  const parsed = parseIsoYmd(dateText)
+  if (!parsed) return null
+  const friday = new Date(Date.UTC(parsed.year, parsed.month - 1, parsed.day))
+  if (friday.getUTCDay() !== 5) return null
+  const monday = new Date(friday.getTime() - 4 * 24 * 60 * 60 * 1000)
+  const monY = monday.getUTCFullYear()
+  const monM = monday.getUTCMonth() + 1
+  const monD = monday.getUTCDate()
+  const friY = friday.getUTCFullYear()
+  const friM = friday.getUTCMonth() + 1
+  const friD = friday.getUTCDate()
+  if (monY === friY) {
+    return `${friY}-${monM}.${monD}-${friM}.${friD}`
+  }
+  return `${monY}.${monM}.${monD}-${friY}.${friM}.${friD}`
+}
+
+/** 若报告日为周五且系统为 TOB，返回额外生成的周巡检报告文件名 */
+export function getTobWeeklyFileName(
+  sysKey: string,
+  dateText: string,
+  monthly?: boolean,
+): string | null {
+  if (sysKey !== 'TOB' || monthly) return null
+  const range = formatWeeklyDateRange(dateText)
+  if (!range) return null
+  return `TOB${range}周巡检报告.docx`
+}
+
+export function isWeeklyReportFileName(fileName: string): boolean {
+  return fileName.includes('周巡检')
+}

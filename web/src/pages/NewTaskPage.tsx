@@ -75,7 +75,12 @@ import {
   formatRelativeTime,
   formatTime,
 } from '../lib/format'
-import { fillOutputName, resolveSystemPeriodBadge } from '../lib/job'
+import {
+  fillOutputName,
+  getTobWeeklyFileName,
+  isFridayDate,
+  resolveSystemPeriodBadge,
+} from '../lib/job'
 import type {
   AvailableInspectionSystem,
   LogBatch,
@@ -827,6 +832,7 @@ function SystemReadinessCard({
   const missingCount = getMissingCount(row)
   const incomplete = isSystemIncomplete(row)
   const outputFileName = fillOutputName(row.output_name_template, dateText)
+  const weeklyFileName = getTobWeeklyFileName(row.key, dateText, row.monthly)
 
   const cardClass = [
     styles.sysCard,
@@ -974,11 +980,24 @@ function SystemReadinessCard({
         </div>
       )}
 
-      <div className={styles.sysCardFooter}>
-        <WordDocIcon size={16} monthly={row.monthly} />
-        <MonoText ellipsis title={outputFileName}>
-          {outputFileName}
-        </MonoText>
+      <div className={styles.sysCardFooterStack}>
+        <div className={styles.sysCardFooter}>
+          <WordDocIcon size={16} monthly={row.monthly} />
+          <MonoText ellipsis title={outputFileName}>
+            {outputFileName}
+          </MonoText>
+        </div>
+        {weeklyFileName && (
+          <div className={styles.sysCardFooterWeekly}>
+            <WordDocIcon size={16} />
+            <MonoText ellipsis title={weeklyFileName}>
+              {weeklyFileName}
+            </MonoText>
+            <Tag color="geekblue" variant="filled">
+              周巡检
+            </Tag>
+          </div>
+        )}
       </div>
     </div>
   )
@@ -1048,6 +1067,39 @@ function BuiltinPreviewStep({
   )
 
   const dateText = reportDate?.format('YYYY-MM-DD') ?? preview.suggested_report_date
+  const fridayActive = isFridayDate(dateText)
+  const plannedOutputs = useMemo(() => {
+    const items: {
+      key: string
+      name: string
+      actual: number
+      monthly?: boolean
+      weekly?: boolean
+    }[] = []
+    for (const sys of selectedStats) {
+      items.push({
+        key: `${sys.key}:primary`,
+        name: fillOutputName(sys.output_name_template, dateText),
+        actual: sys.actual,
+        monthly: sys.monthly,
+      })
+      const weeklyName = getTobWeeklyFileName(sys.key, dateText, sys.monthly)
+      if (weeklyName) {
+        items.push({
+          key: `${sys.key}:weekly`,
+          name: weeklyName,
+          actual: sys.actual,
+          weekly: true,
+        })
+      }
+    }
+    return items
+  }, [selectedStats, dateText])
+  const plannedDocCount = plannedOutputs.length
+  const hasSelectedTobWeekly = useMemo(
+    () => plannedOutputs.some((item) => item.weekly),
+    [plannedOutputs],
+  )
   const suggestedDay = dayjs(preview.suggested_report_date)
   const yesterday = dayjs().subtract(1, 'day')
   const today = dayjs()
@@ -1176,12 +1228,26 @@ function BuiltinPreviewStep({
       key: 'output',
       render: (_: unknown, row) => {
         const outName = fillOutputName(row.output_name_template, dateText)
+        const weeklyName = getTobWeeklyFileName(row.key, dateText, row.monthly)
         return (
-          <div className={styles.sysCardIdentity}>
-            <WordDocIcon size={18} monthly={row.monthly} />
-            <MonoText ellipsis title={outName}>
-              {outName}
-            </MonoText>
+          <div className={styles.outputCellStack}>
+            <div className={styles.sysCardIdentity}>
+              <WordDocIcon size={18} monthly={row.monthly} />
+              <MonoText ellipsis title={outName}>
+                {outName}
+              </MonoText>
+            </div>
+            {weeklyName && (
+              <div className={styles.sysCardIdentity}>
+                <WordDocIcon size={18} />
+                <MonoText ellipsis title={weeklyName}>
+                  {weeklyName}
+                </MonoText>
+                <Tag color="geekblue" variant="filled">
+                  周巡检
+                </Tag>
+              </div>
+            )}
           </div>
         )
       },
@@ -1191,27 +1257,29 @@ function BuiltinPreviewStep({
   const docxPopoverContent = (
     <div className={styles.docxPopoverWrap}>
       <div className={styles.popoverHeader}>
-        <span>预计产出 Word 报告（{selectedStats.length} 份）</span>
+        <span>预计产出 Word 报告（{plannedDocCount} 份）</span>
         <MonoText>{dateText}</MonoText>
       </div>
-      {selectedStats.length === 0 ? (
+      {plannedOutputs.length === 0 ? (
         <EmptyState title="尚未勾选巡检系统" description="请在下方列表中勾选至少 1 个有日志的系统" />
       ) : (
         <div className={styles.docxPreviewList}>
-          {selectedStats.map((sys) => {
-            const docName = fillOutputName(sys.output_name_template, dateText)
-            return (
-              <div key={sys.key} className={styles.docxPreviewItem}>
-                <WordDocIcon size={20} monthly={sys.monthly} />
-                <div className={styles.docxPreviewName}>
-                  <MonoText ellipsis title={docName}>
-                    {docName}
-                  </MonoText>
-                </div>
-                <span className={styles.docxPreviewMeta}>{sys.actual} 台</span>
+          {plannedOutputs.map((item) => (
+            <div key={item.key} className={styles.docxPreviewItem}>
+              <WordDocIcon size={20} monthly={item.monthly} />
+              <div className={styles.docxPreviewName}>
+                <MonoText ellipsis title={item.name}>
+                  {item.name}
+                </MonoText>
               </div>
-            )
-          })}
+              {item.weekly && (
+                <Tag color="geekblue" variant="filled">
+                  周巡检
+                </Tag>
+              )}
+              <span className={styles.docxPreviewMeta}>{item.actual} 台</span>
+            </div>
+          ))}
         </div>
       )}
     </div>
@@ -1307,6 +1375,13 @@ function BuiltinPreviewStep({
               今天
             </button>
           </div>
+          {fridayActive && (
+            <Tooltip title="所选报告日为周五：TOB 将同时生成周五日巡检报告与本周一至周五的周巡检报告，收件人白名单与 TOB 一致。">
+              <Tag color="geekblue" variant="filled">
+                周五 · TOB 附带周巡检
+              </Tag>
+            </Tooltip>
+          )}
         </div>
 
         <div className={styles.orchestratorActionGroup}>
@@ -1335,7 +1410,7 @@ function BuiltinPreviewStep({
 
           <Popover trigger="click" placement="bottomRight" content={docxPopoverContent}>
             <Button icon={<FileTextOutlined />} disabled={selectedStats.length === 0}>
-              产出清单 ({selectedStats.length})
+              产出清单 ({plannedDocCount})
             </Button>
           </Popover>
 
@@ -1346,7 +1421,7 @@ function BuiltinPreviewStep({
             disabled={selectedStats.length === 0 || !reportDate}
             onClick={onSubmit}
           >
-            开始生成 {selectedStats.length} 份报告
+            开始生成 {plannedDocCount} 份报告
           </Button>
         </div>
       </section>
@@ -1467,9 +1542,14 @@ function BuiltinPreviewStep({
       <footer className={styles.stickySubmitBar} aria-label="底部快捷提交栏">
         <div className={styles.stickySubmitMeta}>
           <span>
-            将生成 <span className={styles.scanMetricValue}>{selectedStats.length}</span> 份 Word
+            将生成 <span className={styles.scanMetricValue}>{plannedDocCount}</span> 份 Word
             报告
           </span>
+          {hasSelectedTobWeekly && (
+            <Tag color="geekblue" variant="filled">
+              含 TOB 周巡检
+            </Tag>
+          )}
           <span className={styles.scanDivider} aria-hidden="true" />
           <span>
             归档日期 <MonoText>{dateText}</MonoText>
@@ -1498,7 +1578,7 @@ function BuiltinPreviewStep({
             disabled={selectedStats.length === 0 || !reportDate}
             onClick={onSubmit}
           >
-            创建任务并生成 {selectedStats.length} 份报告
+            创建任务并生成 {plannedDocCount} 份报告
           </Button>
         </div>
       </footer>

@@ -7,7 +7,7 @@ from collections import Counter
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from concurrent.futures.process import BrokenProcessPool
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any, Callable, Iterable, Sequence
 
@@ -83,12 +83,61 @@ GPRS_CONTACT_MARKERS = {
 MONTHLY_REPORT_NAME_SUFFIX = " 交换机设备月巡检报告"
 
 
+def _parse_iso_date(target_date: str) -> date | None:
+    try:
+        return datetime.strptime(str(target_date).strip(), "%Y-%m-%d").date()
+    except (TypeError, ValueError):
+        return None
+
+
+def is_friday_date(target_date: str) -> bool:
+    """判断 YYYY-MM-DD 格式的报告日期是否为周五。"""
+    parsed = _parse_iso_date(target_date)
+    return parsed is not None and parsed.weekday() == 4
+
+
+def weekly_date_range(target_date: str) -> str:
+    """计算周五对应的周一至周五自然日期区间（月日不补零）。
+
+    - 同年（含跨月）：如 2026-09-04（周一 8.31）-> '2026-8.31-9.4'
+    - 同月：如 2026-09-11（周一 9.7）-> '2026-9.7-9.11'
+    - 跨年：如 2026-01-02（周一 2025.12.29）-> '2025.12.29-2026.1.2'
+    """
+    friday = _parse_iso_date(target_date)
+    if friday is None:
+        raise ValueError(f"无效的报告日期: {target_date}")
+    monday = friday - timedelta(days=4)
+    if monday.year == friday.year:
+        return f"{friday.year}-{monday.month}.{monday.day}-{friday.month}.{friday.day}"
+    return (
+        f"{monday.year}.{monday.month}.{monday.day}"
+        f"-{friday.year}.{friday.month}.{friday.day}"
+    )
+
+
 def report_file_name(sys_key: str, sys_info: dict, target_date: str) -> str:
     """报告文件名。预览里 {date} 由前端替换，真相只在这一个函数。"""
     stem = sys_key if sys_info.get("is_english_name") else sys_info["display_name"]
     if sys_info.get("monthly"):
         return f"{stem}{MONTHLY_REPORT_NAME_SUFFIX}{target_date}.docx"
     return f"{stem}{target_date}日巡检报告.docx"
+
+
+def tob_weekly_report_file_name(sys_key: str, sys_info: dict, target_date: str) -> str | None:
+    """每周五 TOB 额外生成的周巡检报告文件名；不满足条件返回 None。"""
+    if sys_key != "TOB" or sys_info.get("monthly") or not is_friday_date(target_date):
+        return None
+    stem = sys_key if sys_info.get("is_english_name") else sys_info["display_name"]
+    return f"{stem}{weekly_date_range(target_date)}周巡检报告.docx"
+
+
+def report_file_names(sys_key: str, sys_info: dict, target_date: str) -> list[str]:
+    """该系统在指定日期预期产出的全部报告文件名。"""
+    names = [report_file_name(sys_key, sys_info, target_date)]
+    weekly_name = tob_weekly_report_file_name(sys_key, sys_info, target_date)
+    if weekly_name:
+        names.append(weekly_name)
+    return names
 
 
 @dataclass
@@ -584,6 +633,22 @@ def process_system(
         audit_lines.append(f"× {sys_key}: 报告保存失败 {file_name} ({error})")
         return audit_lines, generated_files
     generated_files.append(str(output_path))
+
+    weekly_file_name = tob_weekly_report_file_name(sys_key, sys_info, target_date)
+    if weekly_file_name:
+        weekly_range = weekly_date_range(target_date)
+        weekly_title = f"{sys_info['display_name']}{weekly_range}周巡检报告"
+        for paragraph in doc.paragraphs:
+            if "日巡检报告" in paragraph.text.strip():
+                safe_update_paragraph(paragraph, weekly_title)
+        weekly_output_path = output_dir / weekly_file_name
+        try:
+            doc.save(weekly_output_path)
+        except OSError as error:
+            audit_lines.append(f"× {sys_key}: 周巡检报告保存失败 {weekly_file_name} ({error})")
+        else:
+            generated_files.append(str(weekly_output_path))
+
     return audit_lines, generated_files
 
 

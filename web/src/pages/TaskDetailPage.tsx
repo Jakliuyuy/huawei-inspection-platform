@@ -41,6 +41,7 @@ import { ApiError, isUnauthorized, request } from '../lib/api'
 import { formatBytes, formatDuration } from '../lib/format'
 import {
   isActiveStatus,
+  isWeeklyReportFileName,
   resolveJobSystemLabels,
   resolveSystemPeriodBadge,
 } from '../lib/job'
@@ -583,6 +584,7 @@ export function TaskDetailPage() {
               {job.generated_files.map((item) => {
                 const matchedGroup = matchFileAuditGroup(item.name, job.audit_summary)
                 const monthly = isMonthlyReportFile(item.name, matchedGroup)
+                const weekly = isWeeklyReportFileName(item.name)
                 const sizeLabel =
                   item.size ||
                   (typeof item.size_bytes === 'number'
@@ -633,6 +635,11 @@ export function TaskDetailPage() {
                         </Tooltip>
                         <div className={styles.docSubRow}>
                           <span className={styles.docSizeText}>{sizeLabel}</span>
+                          {weekly && (
+                            <Tag color="geekblue" variant="filled">
+                              周巡检
+                            </Tag>
+                          )}
                           {auditBadgeNode}
                         </div>
                       </div>

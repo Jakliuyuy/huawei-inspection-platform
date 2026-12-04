@@ -20,6 +20,7 @@ from core.report_service import (
     generate_reports,
     load_config,
     parse_audit_lines,
+    report_file_names,
 )
 
 job_executor = ThreadPoolExecutor(max_workers=config.max_job_workers)
@@ -48,9 +49,14 @@ def build_locked_system_config(locked: dict[str, Any]) -> dict[str, dict[str, An
     }
 
 
-def require_locked_report(result, locked: dict[str, Any]) -> None:
-    """动态版本每个系统必须且只能生成一份 DOCX。"""
-    if len(result.generated_files) == 1:
+def require_locked_report(
+    result,
+    locked: dict[str, Any],
+    *,
+    expected_count: int = 1,
+) -> None:
+    """动态版本每个系统必须生成预期数量的 DOCX（常规为 1 份，周五 TOB 为日+周共 2 份）。"""
+    if len(result.generated_files) == expected_count:
         return
     failures = [line.strip() for line in result.audit_lines if line.strip().startswith("×")]
     detail = "；".join(failures[-3:]) if failures else "报告引擎未返回 DOCX"
@@ -163,7 +169,14 @@ def process_job(job_id: str, user_id: int) -> None:
                 (output_dir / "audit_matching_result.txt").write_text(
                     "\n".join(audit_lines), encoding="utf-8"
                 )
-                require_locked_report(result, locked)
+                expected_count = len(
+                    report_file_names(
+                        locked["system_key"],
+                        version_config[locked["system_key"]],
+                        report_date,
+                    )
+                )
+                require_locked_report(result, locked, expected_count=expected_count)
                 report_progress(
                     completed,
                     len(locked_versions),

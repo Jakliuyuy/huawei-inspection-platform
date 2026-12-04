@@ -7,11 +7,11 @@
   gap: 14px;
 }
 
-/* ---------------------------------------------------------------- 顶部五步生命周期导引横幅 + 系统配额仪表 */
+/* ---------------------------------------------------------------- 顶部五步生命周期导引横幅（全宽上下流式） */
 
 .lifecycleBanner {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 256px;
+  display: flex;
+  flex-direction: column;
   gap: 14px;
   padding: 16px 18px;
   border-radius: var(--app-radius-lg);
@@ -20,19 +20,20 @@
   box-shadow: var(--app-shadow-card);
 }
 
-.lifecycleMain {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  min-width: 0;
-}
-
 .lifecycleHeader {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.lifecycleTitleGroup {
+  display: flex;
+  align-items: center;
   gap: 10px;
   flex-wrap: wrap;
+  min-width: 0;
 }
 
 .lifecycleTitle {
@@ -113,10 +114,10 @@
 }
 
 .quotaPod {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 14px;
-  padding: 12px 14px;
+  gap: 10px;
+  padding: 6px 12px;
   border-radius: var(--app-radius);
   border: 1px solid var(--app-border-2);
   background: var(--app-bg-subtle);
@@ -125,7 +126,7 @@
 .quotaInfo {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 2px;
   min-width: 0;
 }
 
@@ -770,10 +771,6 @@
 /* ---------------------------------------------------------------- 响应式断点 */
 
 @media (max-width: 1120px) {
-  .lifecycleBanner {
-    grid-template-columns: 1fr;
-  }
-
   .lifecycleSteps {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }

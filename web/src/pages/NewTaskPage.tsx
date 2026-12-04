@@ -639,7 +639,7 @@ function BuiltinUploadStep({
         </section>
       </div>
 
-      <aside className={styles.sideCol}>
+      <div className={styles.sideCol}>
         <section className={styles.surfacePanel} aria-label="待传文件清单舱">
           <div className={styles.panelHeader}>
             <div className={styles.panelTitleGroup}>
@@ -701,7 +701,7 @@ function BuiltinUploadStep({
           {groups.length === 0 ? (
             <EmptyState
               title="尚未添加采集文件"
-              description="从左侧拖入或选择 ZIP 采集包、散落日志或整个日志目录"
+              description="在上方导入舱拖入或选择 ZIP 采集包、散落日志或整个日志目录"
             />
           ) : (
             <div className={styles.groupList}>
@@ -804,7 +804,7 @@ function BuiltinUploadStep({
             上传并智能扫描设备
           </Button>
         </section>
-      </aside>
+      </div>
     </div>
   )
 }
@@ -2030,7 +2030,7 @@ function VerifiedBatchWorkbench({
         </section>
       </div>
 
-      <aside className={styles.sideCol}>
+      <div className={styles.sideCol}>
         <section className={styles.surfacePanel} aria-label="已锁定批次编排舱">
           <div className={styles.panelHeader}>
             <div className={styles.panelTitleGroup}>
@@ -2147,7 +2147,7 @@ function VerifiedBatchWorkbench({
             开始生成版本锁定报告
           </Button>
         </section>
-      </aside>
+      </div>
     </div>
   )
 }

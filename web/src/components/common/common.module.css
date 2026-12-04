@@ -43,6 +43,10 @@
   font-variant-numeric: tabular-nums;
 }
 
+.timeNoWrap {
+  white-space: nowrap;
+}
+
 /* ---------------------------------------------------------------- 兼容 MetricCard */
 
 .metric {

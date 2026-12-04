@@ -92,7 +92,7 @@ export function TimeText({ value }: { value: string | null | undefined }) {
   if (!value) return <span className={styles.mono}>-</span>
   return (
     <Tooltip title={dayjs(value).fromNow()}>
-      <span className={styles.mono}>{formatTime(value)}</span>
+      <span className={`${styles.mono} ${styles.timeNoWrap}`}>{formatTime(value)}</span>
     </Tooltip>
   )
 }

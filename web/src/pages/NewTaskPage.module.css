@@ -336,13 +336,12 @@
   white-space: nowrap;
 }
 
-/* ---------------------------------------------------------------- 双栏主工作区通用骨架 */
+/* ---------------------------------------------------------------- 全宽主工作区通用骨架 */
 
 .workbenchGrid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 336px;
+  display: flex;
+  flex-direction: column;
   gap: 16px;
-  align-items: start;
 }
 
 .mainCol {
@@ -353,8 +352,6 @@
 }
 
 .sideCol {
-  position: sticky;
-  top: 16px;
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -1741,14 +1738,6 @@
 }
 
 @media (max-width: 1200px) {
-  .workbenchGrid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .sideCol {
-    position: static;
-  }
-
   .engineSwitcher {
     grid-template-columns: repeat(2, minmax(200px, 1fr));
     width: 100%;

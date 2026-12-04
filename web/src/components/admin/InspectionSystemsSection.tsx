@@ -717,47 +717,48 @@ export function InspectionSystemsSection({
 
   return (
     <div className={styles.workshopStack}>
-      {/* 五步生命周期导引横幅 + 系统配额仪表 */}
+      {/* 五步生命周期导引横幅（全宽上下流式，配额仪表内置顶栏右侧） */}
       <div className={styles.lifecycleBanner}>
-        <div className={styles.lifecycleMain}>
-          <div className={styles.lifecycleHeader}>
+        <div className={styles.lifecycleHeader}>
+          <div className={styles.lifecycleTitleGroup}>
             <span className={styles.lifecycleTitle}>
               <CodeOutlined />
               动态巡检系统与 SecureCRT VBS 脚本工程流水线
             </span>
             <span className={styles.lifecycleTag}>DOCX 驱动 · SHA-256 清单锁版本</span>
           </div>
-          <div className={styles.lifecycleSteps}>
-            {LIFECYCLE_STEPS.map((step, idx) => (
-              <div key={step.num} className={styles.stepNode}>
-                <div className={styles.stepTop}>
-                  <span className={styles.stepNum}>{step.num}</span>
-                  {idx < LIFECYCLE_STEPS.length - 1 && (
-                    <ArrowRightOutlined className={styles.stepArrow} />
-                  )}
-                </div>
-                <span className={styles.stepName}>{step.name}</span>
-                <span className={styles.stepDesc}>{step.desc}</span>
-              </div>
-            ))}
+
+          <div className={styles.quotaPod}>
+            <RingGauge
+              percent={(systems.length / 50) * 100}
+              size={44}
+              strokeWidth={5}
+              label={`${systems.length}/50`}
+              tone={systems.length >= 45 ? 'warning' : 'cyan'}
+            />
+            <div className={styles.quotaInfo}>
+              <span className={styles.quotaTitle}>动态系统配额</span>
+              <span className={styles.quotaMeta}>
+                已上线 <MonoText>{publishedCount}</MonoText> 个 · 单系统上限{' '}
+                <MonoText>100</MonoText> 台
+              </span>
+            </div>
           </div>
         </div>
 
-        <div className={styles.quotaPod}>
-          <RingGauge
-            percent={(systems.length / 50) * 100}
-            size={66}
-            strokeWidth={6}
-            label={`${systems.length}/50`}
-            tone={systems.length >= 45 ? 'warning' : 'cyan'}
-          />
-          <div className={styles.quotaInfo}>
-            <span className={styles.quotaTitle}>动态系统配额仪表</span>
-            <span className={styles.quotaMeta}>
-              已上线 <MonoText>{publishedCount}</MonoText> 个 · 单系统上限{' '}
-              <MonoText>100</MonoText> 台设备
-            </span>
-          </div>
+        <div className={styles.lifecycleSteps}>
+          {LIFECYCLE_STEPS.map((step, idx) => (
+            <div key={step.num} className={styles.stepNode}>
+              <div className={styles.stepTop}>
+                <span className={styles.stepNum}>{step.num}</span>
+                {idx < LIFECYCLE_STEPS.length - 1 && (
+                  <ArrowRightOutlined className={styles.stepArrow} />
+                )}
+              </div>
+              <span className={styles.stepName}>{step.name}</span>
+              <span className={styles.stepDesc}>{step.desc}</span>
+            </div>
+          ))}
         </div>
       </div>
 
@@ -993,7 +994,7 @@ export function InspectionSystemsSection({
 
       {/* 宽屏版本编排与 VBS 脚本验证抽屉 */}
       <Drawer
-        width={1120}
+        width="min(1280px, 94vw)"
         title={
           selectedSystem
             ? `${selectedSystem.display_name} (${selectedSystem.system_key}) · 版本与 VBS 脚本编排`

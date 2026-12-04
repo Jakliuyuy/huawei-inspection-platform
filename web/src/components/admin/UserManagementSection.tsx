@@ -64,7 +64,7 @@ function AnnouncementBroadcastCard({
   }
 
   return (
-    <div className={styles.panelCard}>
+    <div id="admin-announcement-card" className={styles.panelCard}>
       <div className={styles.cardHeaderBar}>
         <div className={styles.cardTitleGroup}>
           <h3 className={styles.cardTitle}>
@@ -113,7 +113,7 @@ function AnnouncementBroadcastCard({
             ]}
           >
             <Input.TextArea
-              rows={5}
+              rows={3}
               showCount
               maxLength={500}
               placeholder="例如：本周五 22:00 进行月度 5GToB 模板升级维护，请提前归档当日巡检报告…"
@@ -201,7 +201,6 @@ export function UserManagementSection({
     {
       title: '用户名',
       dataIndex: 'username',
-      width: 175,
       render: (username: string, record) => {
         const isSelf = currentUser?.id === record.id
         const isActive = record.is_active !== false
@@ -233,7 +232,7 @@ export function UserManagementSection({
     {
       title: '角色',
       dataIndex: 'role_label',
-      width: 112,
+      width: 130,
       render: (roleLabel: string, record) =>
         record.is_admin ? (
           <Tag variant="filled" color="blue" icon={<SafetyCertificateOutlined />}>
@@ -246,7 +245,7 @@ export function UserManagementSection({
     {
       title: '状态',
       key: 'status',
-      width: 88,
+      width: 100,
       render: (_, record) =>
         record.is_active === false ? (
           <Tag variant="filled" color="error">
@@ -261,13 +260,13 @@ export function UserManagementSection({
     {
       title: '任务数',
       key: 'job_count',
-      width: 78,
+      width: 90,
       align: 'right',
       render: (_, record) => <MonoText>{record.job_count ?? 0}</MonoText>,
     },
     {
       title: '最后登录',
-      width: 165,
+      width: 210,
       render: (_, record) =>
         record.last_login_at ? (
           <div className={styles.jobCellStack}>
@@ -281,7 +280,7 @@ export function UserManagementSection({
     {
       title: '操作',
       key: 'actions',
-      width: 318,
+      width: 360,
       render: (_, record) => {
         const isSelf = currentUser?.id === record.id
         const isLocal = record.username === 'local'
@@ -439,8 +438,8 @@ export function UserManagementSection({
   ]
 
   return (
-    <div className={styles.userGrid}>
-      {/* 左栏：完整账号治理工作台 */}
+    <div className={styles.sectionStack}>
+      {/* 上方全宽卡片：完整账号治理工作台 */}
       <div className={styles.panelCard}>
         <div className={styles.cardHeaderBar}>
           <div className={styles.cardTitleGroup}>
@@ -452,13 +451,25 @@ export function UserManagementSection({
               支持角色权限升降、即时停用踢下线、密码重置与安全删除防护
             </span>
           </div>
-          <Button
-            type="primary"
-            icon={<PlusOutlined />}
-            onClick={onOpenCreateUser}
-          >
-            新增用户
-          </Button>
+          <div className={styles.toolbarRight}>
+            <Button
+              icon={<NotificationOutlined />}
+              onClick={() =>
+                document
+                  .getElementById('admin-announcement-card')
+                  ?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+              }
+            >
+              置顶公告广播
+            </Button>
+            <Button
+              type="primary"
+              icon={<PlusOutlined />}
+              onClick={onOpenCreateUser}
+            >
+              新增用户
+            </Button>
+          </div>
         </div>
 
         <div className={styles.panelToolbar}>
@@ -501,7 +512,7 @@ export function UserManagementSection({
             dataSource={filteredUsers}
             loading={loading}
             pagination={false}
-            scroll={{ x: 920 }}
+            scroll={{ x: 1060 }}
             locale={{
               emptyText: <EmptyState title="未找到匹配的平台账号" />,
             }}
@@ -509,7 +520,7 @@ export function UserManagementSection({
         </div>
       </div>
 
-      {/* 右栏：系统置顶公告广播台（随 announcement 变更自动同步初始值） */}
+      {/* 下方全宽卡片：系统置顶公告广播台（随 announcement 变更自动同步初始值） */}
       <AnnouncementBroadcastCard
         key={announcement}
         announcement={announcement}

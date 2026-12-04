@@ -9,7 +9,7 @@ import {
   SearchOutlined,
   UserOutlined,
 } from '@ant-design/icons'
-import { Button, Input, Popconfirm, Space, Table } from 'antd'
+import { App as AntApp, Button, Input, Table } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -44,6 +44,7 @@ export function ReportManagementSection({
   onDeleteReport: (jobId: string, fileName: string) => void | Promise<void>
   onRefresh?: () => void | Promise<void>
 }) {
+  const { modal } = AntApp.useApp()
   const [dateKeyword, setDateKeyword] = useState('')
   const [fileKeyword, setFileKeyword] = useState('')
 
@@ -66,6 +67,18 @@ export function ReportManagementSection({
         item.name.toLowerCase().includes(q) || item.job_id.toLowerCase().includes(q),
     )
   }, [reportFiles, fileKeyword])
+
+  const handleConfirmDelete = (record: ReportFile) => {
+    modal.confirm({
+      title: '确认永久删除该份归档报告？',
+      content: `删除「${record.name}」后无法恢复，关联任务 ZIP 整包将同步更新。`,
+      okText: '确认删除',
+      cancelText: '取消',
+      centered: true,
+      okButtonProps: { danger: true },
+      onOk: () => onDeleteReport(record.job_id, record.name),
+    })
+  }
 
   const columns: ColumnsType<ReportFile> = [
     {
@@ -102,7 +115,7 @@ export function ReportManagementSection({
       title: '操作',
       width: 165,
       render: (_, record) => (
-        <Space size={4}>
+        <div className={styles.userActions}>
           <Button
             type="link"
             size="small"
@@ -111,19 +124,16 @@ export function ReportManagementSection({
           >
             下载
           </Button>
-          <Popconfirm
-            title="确认永久删除该份归档报告？"
-            description={`删除「${record.name}」后无法恢复，关联任务 ZIP 整包将同步更新。`}
-            okText="确认删除"
-            cancelText="取消"
-            okButtonProps={{ danger: true }}
-            onConfirm={() => onDeleteReport(record.job_id, record.name)}
+          <Button
+            type="link"
+            size="small"
+            danger
+            icon={<DeleteOutlined />}
+            onClick={() => handleConfirmDelete(record)}
           >
-            <Button type="link" size="small" danger icon={<DeleteOutlined />}>
-              删除
-            </Button>
-          </Popconfirm>
-        </Space>
+            删除
+          </Button>
+        </div>
       ),
     },
   ]

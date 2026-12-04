@@ -9,7 +9,7 @@ import {
   SearchOutlined,
   SyncOutlined,
 } from '@ant-design/icons'
-import { Button, Input, Popconfirm, Segmented, Space, Table, Tag, Tooltip } from 'antd'
+import { App as AntApp, Button, Input, Segmented, Table, Tag, Tooltip } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { useEffect, useEffectEvent, useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -42,6 +42,7 @@ export function JobManagementSection({
   onFilterChange: (next: LoadJobsParams) => void | Promise<void>
   onDeleteJob: (jobId: string) => void | Promise<void>
 }) {
+  const { modal } = AntApp.useApp()
   const [searchDraft, setSearchDraft] = useState(query)
 
   const emitDebouncedQuery = useEffectEvent((nextQuery: string) => {
@@ -62,6 +63,18 @@ export function JobManagementSection({
     void onFilterChange({ page: 1, status: next })
   }
 
+  const handleConfirmDelete = (record: Job) => {
+    modal.confirm({
+      title: '确认删除该巡检任务？',
+      content: `任务 ${record.id} 的本地存储目录与产出报告将被一并清理且不可恢复。`,
+      okText: '确认删除',
+      cancelText: '取消',
+      centered: true,
+      okButtonProps: { danger: true },
+      onOk: () => onDeleteJob(record.id),
+    })
+  }
+
   const successRate =
     stats.total > 0 ? Math.round((stats.completed / stats.total) * 100) : 0
 
@@ -69,7 +82,7 @@ export function JobManagementSection({
     {
       title: '任务 ID 与报告期',
       dataIndex: 'id',
-      width: 200,
+      width: 176,
       render: (id: string, record) => (
         <div className={styles.jobCellStack}>
           <Link to={`/tasks/${id}`} className={styles.taskLink}>
@@ -84,7 +97,6 @@ export function JobManagementSection({
     {
       title: '巡检系统范围',
       key: 'scope',
-      width: 280,
       render: (_, record) => {
         const labels = resolveJobSystemLabels(record)
         const isLocked = record.locked_versions.length > 0
@@ -115,7 +127,7 @@ export function JobManagementSection({
     {
       title: '提交人',
       dataIndex: 'username',
-      width: 130,
+      width: 118,
       render: (username: string) => (
         <span className={styles.userRowLabel}>
           <span className={`${styles.avatarBadge} ${styles.avatarBadgeNeutral}`}>
@@ -127,7 +139,7 @@ export function JobManagementSection({
     },
     {
       title: '状态与耗时',
-      width: 150,
+      width: 142,
       render: (_, record) => (
         <div className={styles.jobCellStack}>
           <div>
@@ -141,25 +153,31 @@ export function JobManagementSection({
     },
     {
       title: '产出报告',
-      width: 105,
+      width: 88,
       render: (_, record) => (
         <span className={styles.countPill}>{record.generated_files.length} 份</span>
       ),
     },
     {
       title: '创建时间',
-      width: 170,
+      width: 162,
       render: (_, record) => <TimeText value={record.created_at} />,
     },
     {
       title: '操作',
-      width: 185,
+      width: 172,
       render: (_, record) => {
         const deletable = canDeleteJob(record)
         return (
-          <Space size={4}>
+          <div className={styles.userActions}>
             <Link to={`/tasks/${record.id}`}>
-              <Button type="link" size="small" icon={<EyeOutlined />}>
+              <Button
+                type="link"
+                size="small"
+                icon={<EyeOutlined />}
+                autoInsertSpace={false}
+                className={styles.compactActionBtn}
+              >
                 详情
               </Button>
             </Link>
@@ -169,31 +187,40 @@ export function JobManagementSection({
                 size="small"
                 icon={<DownloadOutlined />}
                 href={record.bundle_download_url}
+                autoInsertSpace={false}
+                className={styles.compactActionBtn}
               >
                 整包
               </Button>
             )}
             {deletable ? (
-              <Popconfirm
-                title="确认删除该巡检任务？"
-                description={`任务 ${record.id} 的本地存储目录与产出报告将被一并清理且不可恢复。`}
-                okText="确认删除"
-                cancelText="取消"
-                okButtonProps={{ danger: true }}
-                onConfirm={() => onDeleteJob(record.id)}
+              <Button
+                type="link"
+                size="small"
+                danger
+                icon={<DeleteOutlined />}
+                autoInsertSpace={false}
+                className={styles.compactActionBtn}
+                onClick={() => handleConfirmDelete(record)}
               >
-                <Button type="link" size="small" danger icon={<DeleteOutlined />}>
-                  删除
-                </Button>
-              </Popconfirm>
+                删除
+              </Button>
             ) : (
               <Tooltip title="排队或运行中的任务不可删除">
-                <Button type="link" size="small" danger disabled icon={<DeleteOutlined />}>
+                <Button
+                  type="link"
+                  size="small"
+                  danger
+                  disabled
+                  icon={<DeleteOutlined />}
+                  autoInsertSpace={false}
+                  className={styles.compactActionBtn}
+                >
                   删除
                 </Button>
               </Tooltip>
             )}
-          </Space>
+          </div>
         )
       },
     },
@@ -292,7 +319,7 @@ export function JobManagementSection({
             dataSource={jobs}
             loading={loading}
             sticky
-            scroll={{ x: 1060 }}
+            scroll={{ x: 960 }}
             locale={{
               emptyText: (
                 <EmptyState

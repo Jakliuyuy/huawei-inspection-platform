@@ -139,7 +139,7 @@
   justify-content: space-between;
   gap: 12px;
   flex-wrap: wrap;
-  padding: 14px 16px;
+  padding: 10px 14px;
   border-bottom: 1px solid var(--app-border-2);
   background: var(--app-bg-container);
 }
@@ -691,6 +691,12 @@
   white-space: nowrap;
 }
 
+.userActions .compactActionBtn {
+  padding-inline: 2px;
+  gap: 3px;
+  font-size: 13px;
+}
+
 .cardHeaderBar {
   display: flex;
   align-items: center;
@@ -699,6 +705,10 @@
   flex-wrap: wrap;
   padding: 14px 16px;
   border-bottom: 1px solid var(--app-border-2);
+}
+
+.cardHeaderBarCollapsed {
+  border-bottom: none;
 }
 
 .cardTitleGroup {

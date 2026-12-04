@@ -333,15 +333,19 @@ export function CompletenessIcon({
   expected,
   hasLogs,
   unconfigured = false,
+  missing = 0,
 }: {
   actual: number
   expected: number
   hasLogs: boolean
   unconfigured?: boolean
+  missing?: number
 }) {
   if (!hasLogs) return <MinusCircleOutlined style={{ color: 'var(--app-text-3)' }} />
   if (unconfigured) return <RadarChartOutlined style={{ color: 'var(--app-accent-cyan)' }} />
-  if (actual >= expected) return <CheckCircleFilled style={{ color: 'var(--app-success)' }} />
+  if (missing === 0 && actual >= expected) {
+    return <CheckCircleFilled style={{ color: 'var(--app-success)' }} />
+  }
   return <ExclamationCircleFilled style={{ color: 'var(--app-warning)' }} />
 }
 
@@ -352,6 +356,7 @@ export function CompletenessBar({
   hasLogs,
   width = 188,
   unconfigured = false,
+  missing = 0,
 }: {
   actual: number
   expected: number
@@ -359,6 +364,7 @@ export function CompletenessBar({
   width?: number
   unconfigured?: boolean
   monthly?: boolean
+  missing?: number
 }) {
   if (unconfigured) {
     return (
@@ -384,15 +390,17 @@ export function CompletenessBar({
     )
   }
 
-  const ratio = expected > 0 ? Math.min(actual / expected, 1) : 0
+  const isComplete = hasLogs && missing === 0 && actual >= expected
+  const effectiveMatched = missing > 0 ? Math.max(0, expected - missing) : actual
+  const ratio = expected > 0 ? Math.min(effectiveMatched / expected, 1) : 0
   const actualClass = !hasLogs
     ? styles.actualNone
-    : actual >= expected
+    : isComplete
       ? styles.actualOk
       : styles.actualWarn
   const strokeColor = !hasLogs
     ? 'var(--app-border)'
-    : actual >= expected
+    : isComplete
       ? 'var(--app-success)'
       : 'var(--app-warning)'
 

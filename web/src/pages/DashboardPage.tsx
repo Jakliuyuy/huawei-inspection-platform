@@ -329,7 +329,7 @@ export function DashboardPage({
     {
       title: '任务 ID / 报告期',
       dataIndex: 'id',
-      width: 205,
+      width: 168,
       render: (id: string, row: Job) => (
         <div className={styles.idCell}>
           <button
@@ -348,13 +348,12 @@ export function DashboardPage({
     {
       title: '巡检范围',
       key: 'scope',
-      width: 280,
-      render: (_: unknown, row: Job) => renderScopeCapsules(row, 3),
+      render: (_: unknown, row: Job) => renderScopeCapsules(row, 2),
     },
     {
       title: '状态',
       dataIndex: 'status',
-      width: 112,
+      width: 96,
       render: (status: string, row: Job) => (
         <StatusTag status={status} label={row.status_label} />
       ),
@@ -362,7 +361,7 @@ export function DashboardPage({
     {
       title: '执行进度与阶段',
       dataIndex: 'progress',
-      width: 220,
+      width: 170,
       render: (progress: number, row: Job) => {
         const detailText = row.error_message || row.status_detail || '—'
         const detailClass =
@@ -387,7 +386,7 @@ export function DashboardPage({
     {
       title: '交付份数',
       key: 'deliverables',
-      width: 112,
+      width: 90,
       render: (_: unknown, row: Job) => {
         const count = row.generated_files.length
         if (count > 0) {
@@ -411,7 +410,7 @@ export function DashboardPage({
     {
       title: localMode ? '创建时间 / 耗时' : '提交 / 耗时',
       key: 'timing',
-      width: 190,
+      width: 162,
       render: (_: unknown, row: Job) => (
         <div className={styles.timingCell}>
           <TimeText value={row.created_at} />
@@ -432,8 +431,7 @@ export function DashboardPage({
     {
       title: '快捷操作',
       key: 'actions',
-      width: isAdmin ? 196 : 140,
-      fixed: 'right',
+      width: isAdmin ? 176 : 132,
       render: (_: unknown, row: Job) => {
         const deletable = canDeleteJob(row)
         return (

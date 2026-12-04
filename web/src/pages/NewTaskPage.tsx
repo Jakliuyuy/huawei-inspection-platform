@@ -873,6 +873,7 @@ function SystemReadinessCard({
                 expected={row.expected}
                 hasLogs={row.has_logs}
                 unconfigured={row.unconfigured_hosts}
+                missing={missingCount}
               />
               <span>{row.display_name}</span>
             </span>
@@ -918,6 +919,7 @@ function SystemReadinessCard({
             expected={row.expected}
             hasLogs={row.has_logs}
             monthly={row.monthly}
+            missing={missingCount}
             width={168}
           />
           {!row.has_logs ? (
@@ -1071,7 +1073,7 @@ function BuiltinPreviewStep({
     {
       title: '系统与周期',
       dataIndex: 'display_name',
-      width: 240,
+      width: 270,
       render: (name: string, row) => (
         <div className={styles.sysCardIdentity}>
           <CompletenessIcon
@@ -1079,6 +1081,7 @@ function BuiltinPreviewStep({
             expected={row.expected}
             hasLogs={row.has_logs}
             unconfigured={row.unconfigured_hosts}
+            missing={getMissingCount(row)}
           />
           <div className={styles.sysCardNames}>
             <span className={styles.sysDisplayName}>
@@ -1093,7 +1096,7 @@ function BuiltinPreviewStep({
     {
       title: '设备完整度',
       key: 'completeness',
-      width: 210,
+      width: 220,
       render: (_: unknown, row) => (
         <CompletenessBar
           actual={row.actual}
@@ -1101,14 +1104,15 @@ function BuiltinPreviewStep({
           hasLogs={row.has_logs}
           unconfigured={row.unconfigured_hosts}
           monthly={row.monthly}
-          width={168}
+          missing={getMissingCount(row)}
+          width={176}
         />
       ),
     },
     {
       title: '诊断状态',
       key: 'diagnosis',
-      width: 156,
+      width: 164,
       render: (_: unknown, row) => {
         if (!row.has_logs) {
           return <span className={styles.stateLabelMuted}>无日志</span>
@@ -1167,8 +1171,37 @@ function BuiltinPreviewStep({
     },
   ]
 
+  const docxPopoverContent = (
+    <div className={styles.docxPopoverWrap}>
+      <div className={styles.popoverHeader}>
+        <span>预计产出 Word 报告（{selectedStats.length} 份）</span>
+        <MonoText>{dateText}</MonoText>
+      </div>
+      {selectedStats.length === 0 ? (
+        <EmptyState title="尚未勾选巡检系统" description="请在下方列表中勾选至少 1 个有日志的系统" />
+      ) : (
+        <div className={styles.docxPreviewList}>
+          {selectedStats.map((sys) => {
+            const docName = fillOutputName(sys.output_name_template, dateText)
+            return (
+              <div key={sys.key} className={styles.docxPreviewItem}>
+                <WordDocIcon size={20} monthly={sys.monthly} />
+                <div className={styles.docxPreviewName}>
+                  <MonoText ellipsis title={docName}>
+                    {docName}
+                  </MonoText>
+                </div>
+                <span className={styles.docxPreviewMeta}>{sys.actual} 台</span>
+              </div>
+            )
+          })}
+        </div>
+      )}
+    </div>
+  )
+
   return (
-    <>
+    <div className={styles.previewStack}>
       <section className={styles.scanBanner} aria-label="扫描遥测汇总横幅">
         <div className={styles.scanMetrics}>
           <span className={styles.scanMetricItem}>
@@ -1216,249 +1249,241 @@ function BuiltinPreviewStep({
         />
       )}
 
-      <div className={styles.workbenchGrid}>
-        <div className={styles.mainCol}>
-          <section className={styles.surfacePanel} aria-label="系统完整度矩阵">
-            <div className={styles.matrixToolbar}>
-              <div className={styles.toolbarLeft}>
-                <Segmented
-                  value={viewMode}
-                  onChange={(val) => setViewMode(val as MatrixViewMode)}
-                  options={[
-                    { label: '卡片矩阵', value: 'card', icon: <AppstoreOutlined /> },
-                    { label: '紧凑表格', value: 'table', icon: <BarsOutlined /> },
-                  ]}
-                />
-                <Segmented
-                  value={filter}
-                  onChange={(val) => setFilter(val as SystemFilter)}
-                  options={[
-                    { label: `全部 ${preview.systems.length}`, value: 'all' },
-                    { label: `有日志 ${withLogsSystems.length}`, value: 'with' },
-                    { label: `存在缺漏 ${incompleteSystems.length}`, value: 'incomplete' },
-                    { label: `无日志 ${withoutLogsSystems.length}`, value: 'without' },
-                  ]}
-                />
-              </div>
-
-              <div className={styles.toolbarRight}>
-                <Button
-                  size="small"
-                  type="text"
-                  onClick={() => onSelectedChange(withLogsSystems.map((s) => s.key))}
-                >
-                  全选有日志
-                </Button>
-                <Button
-                  size="small"
-                  type="text"
-                  onClick={() => onSelectedChange(completeSystems.map((s) => s.key))}
-                >
-                  仅选完整就绪
-                </Button>
-                <Button size="small" type="text" onClick={() => onSelectedChange([])}>
-                  清空选择
-                </Button>
-              </div>
-            </div>
-
-            {visibleSystems.length === 0 ? (
-              <EmptyState
-                title="当前筛选条件下没有系统"
-                description="可切换上方筛选胶囊查看全部内置巡检系统"
-              />
-            ) : viewMode === 'card' ? (
-              <div className={styles.cardsGrid}>
-                {visibleSystems.map((row) => (
-                  <SystemReadinessCard
-                    key={row.key}
-                    row={row}
-                    selected={selectedSet.has(row.key)}
-                    dateText={dateText}
-                    expandedMissing={expandedMissingKeys.has(row.key)}
-                    onToggleSelect={toggleSelectKey}
-                    onToggleExpandMissing={toggleExpandMissing}
-                  />
-                ))}
-              </div>
-            ) : (
-              <Table
-                rowKey="key"
-                size="small"
-                dataSource={visibleSystems}
-                columns={columns}
-                pagination={false}
-                scroll={{ x: 'max-content' }}
-                rowClassName={(row) => (row.has_logs ? '' : styles.rowMuted)}
-                rowSelection={{
-                  selectedRowKeys: selected,
-                  onChange: (keys) => onSelectedChange(keys as string[]),
-                  getCheckboxProps: (row) => ({
-                    disabled: !row.has_logs,
-                    title: row.has_logs ? undefined : '该系统未检测到日志，无法勾选生成空报告',
-                  }),
-                  columnWidth: 44,
-                }}
-                expandable={{
-                  rowExpandable: (row) => (row.missing_hosts?.length ?? 0) > 0,
-                  expandedRowRender: (row) => {
-                    const missingHosts = row.missing_hosts ?? []
-                    return (
-                      <div className={styles.missingAlertBox}>
-                        <div className={styles.missingAlertHeader}>
-                          <span className={styles.missingAlertTitle}>
-                            <ExclamationCircleFilled /> 缺失 {missingHosts.length} 台配置主机明细
-                          </span>
-                          <CopyTextButton
-                            text={missingHosts.join('\n')}
-                            label="一键复制缺失名单"
-                          />
-                        </div>
-                        <div className={styles.hostChipGrid}>
-                          {missingHosts.map((host) => (
-                            <span key={host} className={styles.hostChip}>
-                              {host}
-                            </span>
-                          ))}
-                        </div>
-                      </div>
-                    )
-                  },
-                }}
-              />
-            )}
-          </section>
+      <section className={styles.orchestratorBar} aria-label="报告日期与生成编排控制条">
+        <div className={styles.orchestratorDateGroup}>
+          <span className={styles.fieldLabel}>报告归档日期</span>
+          <DatePicker
+            className={styles.datePickerCompact}
+            value={reportDate}
+            onChange={onReportDateChange}
+            allowClear={false}
+            format="YYYY-MM-DD"
+            suffixIcon={<CalendarOutlined />}
+            disabledDate={(d) => d.isAfter(dayjs(), 'day')}
+          />
+          <div className={styles.datePills}>
+            <button
+              type="button"
+              className={`${styles.datePill} ${
+                reportDate && reportDate.isSame(suggestedDay, 'day') ? styles.datePillActive : ''
+              }`}
+              onClick={() => onReportDateChange(suggestedDay)}
+            >
+              日志推断日 ({suggestedDay.format('MM-DD')})
+            </button>
+            <button
+              type="button"
+              className={`${styles.datePill} ${
+                reportDate && reportDate.isSame(yesterday, 'day') ? styles.datePillActive : ''
+              }`}
+              onClick={() => onReportDateChange(yesterday)}
+            >
+              昨天
+            </button>
+            <button
+              type="button"
+              className={`${styles.datePill} ${
+                reportDate && reportDate.isSame(today, 'day') ? styles.datePillActive : ''
+              }`}
+              onClick={() => onReportDateChange(today)}
+            >
+              今天
+            </button>
+          </div>
         </div>
 
-        <aside className={styles.sideCol}>
-          <section className={styles.surfacePanel} aria-label="生成编排舱">
-            <div className={styles.panelHeader}>
-              <div className={styles.panelTitleGroup}>
-                <h2 className={styles.panelTitle}>生成编排舱</h2>
-                <p className={styles.panelSubtitle}>确认报告日期与产出交付物清单</p>
-              </div>
-            </div>
-
-            <div className={styles.statPairGrid}>
-              <div className={styles.miniStatBox}>
-                <span className={styles.miniStatLabel}>已选巡检系统</span>
-                <span className={styles.miniStatValue}>
-                  {selectedStats.length}
-                  <span className={styles.miniStatUnit}>/ {preview.systems.length}</span>
-                </span>
-              </div>
-              <div className={styles.miniStatBox}>
-                <span className={styles.miniStatLabel}>覆盖实到设备</span>
-                <span className={styles.miniStatValue}>
-                  {selectedDevices}
-                  <span className={styles.miniStatUnit}>台</span>
-                </span>
-              </div>
-            </div>
-
+        <div className={styles.orchestratorActionGroup}>
+          <div className={styles.orchestratorSummary}>
+            <span className={styles.scanMetricItem}>
+              <span>已选</span>
+              <span className={styles.scanMetricValue}>
+                {selectedStats.length} / {preview.systems.length}
+              </span>
+              <span>系统</span>
+            </span>
+            <span className={styles.scanDivider} aria-hidden="true" />
+            <span className={styles.scanMetricItem}>
+              <span>覆盖</span>
+              <span className={styles.scanMetricValue}>{selectedDevices}</span>
+              <span>台设备</span>
+            </span>
             {selectedIncompleteCount > 0 && (
-              <Alert
-                type="warning"
-                showIcon
-                title={`含 ${selectedIncompleteCount} 个存在缺漏的系统`}
-                description="缺失主机的巡检表格将保留空白，其余实到网元按日志正常回填产出。"
-              />
+              <Tooltip title="缺失主机的巡检表格将保留空白，其余实到网元按日志正常回填产出。">
+                <Tag color="warning" variant="filled" icon={<ExclamationCircleFilled />}>
+                  含 {selectedIncompleteCount} 个缺漏系统
+                </Tag>
+              </Tooltip>
             )}
+          </div>
 
-            <div className={styles.fieldBlock}>
-              <div className={styles.fieldLabelRow}>
-                <span className={styles.fieldLabel}>报告归档日期</span>
-                <span className={styles.fieldSubHint}>推断自 {preview.log_root_label}</span>
-              </div>
-              <DatePicker
-                className={styles.fullWidthControl}
-                value={reportDate}
-                onChange={onReportDateChange}
-                allowClear={false}
-                format="YYYY-MM-DD"
-                suffixIcon={<CalendarOutlined />}
-                disabledDate={(d) => d.isAfter(dayjs(), 'day')}
-              />
-              <div className={styles.datePills}>
-                <button
-                  type="button"
-                  className={`${styles.datePill} ${
-                    reportDate && reportDate.isSame(suggestedDay, 'day')
-                      ? styles.datePillActive
-                      : ''
-                  }`}
-                  onClick={() => onReportDateChange(suggestedDay)}
-                >
-                  日志推断日 ({suggestedDay.format('MM-DD')})
-                </button>
-                <button
-                  type="button"
-                  className={`${styles.datePill} ${
-                    reportDate && reportDate.isSame(yesterday, 'day') ? styles.datePillActive : ''
-                  }`}
-                  onClick={() => onReportDateChange(yesterday)}
-                >
-                  昨天
-                </button>
-                <button
-                  type="button"
-                  className={`${styles.datePill} ${
-                    reportDate && reportDate.isSame(today, 'day') ? styles.datePillActive : ''
-                  }`}
-                  onClick={() => onReportDateChange(today)}
-                >
-                  今天
-                </button>
-              </div>
-            </div>
-
-            <div className={styles.fieldBlock}>
-              <div className={styles.fieldLabelRow}>
-                <span className={styles.fieldLabel}>
-                  预计产出 Word 报告（{selectedStats.length} 份）
-                </span>
-              </div>
-
-              {selectedStats.length === 0 ? (
-                <EmptyState
-                  title="尚未勾选巡检系统"
-                  description="请在左侧矩阵中勾选至少 1 个已检测到日志的系统"
-                />
-              ) : (
-                <div className={styles.docxPreviewList}>
-                  {selectedStats.map((sys) => {
-                    const docName = fillOutputName(sys.output_name_template, dateText)
-                    return (
-                      <div key={sys.key} className={styles.docxPreviewItem}>
-                        <WordDocIcon size={22} monthly={sys.monthly} />
-                        <div className={styles.docxPreviewName}>
-                          <MonoText ellipsis title={docName}>
-                            {docName}
-                          </MonoText>
-                        </div>
-                        <span className={styles.docxPreviewMeta}>{sys.actual} 台</span>
-                      </div>
-                    )
-                  })}
-                </div>
-              )}
-            </div>
-
-            <Button
-              type="primary"
-              size="large"
-              block
-              icon={<RocketOutlined />}
-              loading={submitting}
-              disabled={selectedStats.length === 0 || !reportDate}
-              onClick={onSubmit}
-            >
-              创建任务并生成 {selectedStats.length} 份报告
+          <Popover trigger="click" placement="bottomRight" content={docxPopoverContent}>
+            <Button icon={<FileTextOutlined />} disabled={selectedStats.length === 0}>
+              产出清单 ({selectedStats.length})
             </Button>
-          </section>
-        </aside>
-      </div>
-    </>
+          </Popover>
+
+          <Button
+            type="primary"
+            icon={<RocketOutlined />}
+            loading={submitting}
+            disabled={selectedStats.length === 0 || !reportDate}
+            onClick={onSubmit}
+          >
+            开始生成 {selectedStats.length} 份报告
+          </Button>
+        </div>
+      </section>
+
+      <section className={styles.surfacePanel} aria-label="系统完整度矩阵">
+        <div className={styles.matrixToolbar}>
+          <div className={styles.toolbarLeft}>
+            <Segmented
+              value={viewMode}
+              onChange={(val) => setViewMode(val as MatrixViewMode)}
+              options={[
+                { label: '卡片矩阵', value: 'card', icon: <AppstoreOutlined /> },
+                { label: '紧凑表格', value: 'table', icon: <BarsOutlined /> },
+              ]}
+            />
+            <Segmented
+              value={filter}
+              onChange={(val) => setFilter(val as SystemFilter)}
+              options={[
+                { label: `全部 ${preview.systems.length}`, value: 'all' },
+                { label: `有日志 ${withLogsSystems.length}`, value: 'with' },
+                { label: `存在缺漏 ${incompleteSystems.length}`, value: 'incomplete' },
+                { label: `无日志 ${withoutLogsSystems.length}`, value: 'without' },
+              ]}
+            />
+          </div>
+
+          <div className={styles.toolbarRight}>
+            <Button
+              size="small"
+              type="text"
+              onClick={() => onSelectedChange(withLogsSystems.map((s) => s.key))}
+            >
+              全选有日志
+            </Button>
+            <Button
+              size="small"
+              type="text"
+              onClick={() => onSelectedChange(completeSystems.map((s) => s.key))}
+            >
+              仅选完整就绪
+            </Button>
+            <Button size="small" type="text" onClick={() => onSelectedChange([])}>
+              清空选择
+            </Button>
+          </div>
+        </div>
+
+        {visibleSystems.length === 0 ? (
+          <EmptyState
+            title="当前筛选条件下没有系统"
+            description="可切换上方筛选胶囊查看全部内置巡检系统"
+          />
+        ) : viewMode === 'card' ? (
+          <div className={styles.cardsGrid}>
+            {visibleSystems.map((row) => (
+              <SystemReadinessCard
+                key={row.key}
+                row={row}
+                selected={selectedSet.has(row.key)}
+                dateText={dateText}
+                expandedMissing={expandedMissingKeys.has(row.key)}
+                onToggleSelect={toggleSelectKey}
+                onToggleExpandMissing={toggleExpandMissing}
+              />
+            ))}
+          </div>
+        ) : (
+          <Table
+            rowKey="key"
+            size="middle"
+            dataSource={visibleSystems}
+            columns={columns}
+            pagination={false}
+            scroll={{ x: 960 }}
+            rowClassName={(row) => (row.has_logs ? '' : styles.rowMuted)}
+            rowSelection={{
+              selectedRowKeys: selected,
+              onChange: (keys) => onSelectedChange(keys as string[]),
+              getCheckboxProps: (row) => ({
+                disabled: !row.has_logs,
+                title: row.has_logs ? undefined : '该系统未检测到日志，无法勾选生成空报告',
+              }),
+              columnWidth: 48,
+            }}
+            expandable={{
+              rowExpandable: (row) => (row.missing_hosts?.length ?? 0) > 0,
+              expandedRowRender: (row) => {
+                const missingHosts = row.missing_hosts ?? []
+                return (
+                  <div className={styles.missingAlertBox}>
+                    <div className={styles.missingAlertHeader}>
+                      <span className={styles.missingAlertTitle}>
+                        <ExclamationCircleFilled /> 缺失 {missingHosts.length} 台配置主机明细
+                      </span>
+                      <CopyTextButton
+                        text={missingHosts.join('\n')}
+                        label="一键复制缺失名单"
+                      />
+                    </div>
+                    <div className={styles.hostChipGrid}>
+                      {missingHosts.map((host) => (
+                        <span key={host} className={styles.hostChip}>
+                          {host}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )
+              },
+            }}
+          />
+        )}
+      </section>
+
+      <footer className={styles.stickySubmitBar} aria-label="底部快捷提交栏">
+        <div className={styles.stickySubmitMeta}>
+          <span>
+            将生成 <span className={styles.scanMetricValue}>{selectedStats.length}</span> 份 Word
+            报告
+          </span>
+          <span className={styles.scanDivider} aria-hidden="true" />
+          <span>
+            归档日期 <MonoText>{dateText}</MonoText>
+          </span>
+          <span className={styles.scanDivider} aria-hidden="true" />
+          <span>
+            覆盖 <span className={styles.scanMetricValue}>{selectedDevices}</span> 台设备
+          </span>
+          {selectedIncompleteCount > 0 && (
+            <Tag color="warning" variant="filled">
+              含 {selectedIncompleteCount} 个缺漏系统（未到主机留空）
+            </Tag>
+          )}
+        </div>
+        <div className={styles.stickySubmitActions}>
+          <Popover trigger="click" placement="topRight" content={docxPopoverContent}>
+            <Button icon={<FileTextOutlined />} disabled={selectedStats.length === 0}>
+              预览产出文件名
+            </Button>
+          </Popover>
+          <Button
+            type="primary"
+            size="large"
+            icon={<RocketOutlined />}
+            loading={submitting}
+            disabled={selectedStats.length === 0 || !reportDate}
+            onClick={onSubmit}
+          >
+            创建任务并生成 {selectedStats.length} 份报告
+          </Button>
+        </div>
+      </footer>
+    </div>
   )
 }
 

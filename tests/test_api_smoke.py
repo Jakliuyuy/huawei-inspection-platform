@@ -1660,4 +1660,107 @@ def test_email_grouping_subject_and_body_policy(admin, app_module, monkeypatch):
         admin.delete(f"/api/admin/jobs/{job_id}")
 
 
+def test_preview_email_endpoint_and_security(admin, plain_user, app_module):
+    """验证 /preview-email 在未配置 SMTP 时仍可预览准确分组/标题/正文，且严守安全边界。"""
+    import json as _json
+
+    from backend.config import config, now_local
+    from backend.db import db_session
+
+    admin_me = admin.get("/api/auth/me").json()
+    job_id = "20260904-mail-preview-1"
+    out_dir = config.report_dir / job_id
+    out_dir.mkdir(parents=True, exist_ok=True)
+    report_names = [
+        "TOC2026-09-04日巡检报告.docx",
+        "GPRS系统网络设备2026-09-04日巡检报告.docx",
+        "网管1系统网络设备2026-09-04日巡检报告.docx",
+        "网管2系统网络设备2026-09-04日巡检报告.docx",
+        "网管3系统网络设备2026-09-04日巡检报告.docx",
+        "TOB2026-09-04日巡检报告.docx",
+        "TOB2026-8.31-9.4周巡检报告.docx",
+    ]
+    report_paths = []
+    for name in report_names:
+        file_path = out_dir / name
+        file_path.write_bytes(b"PK\x03\x04mail-preview-test")
+        report_paths.append(str(file_path))
+
+    ts = now_local().isoformat()
+    with db_session() as conn:
+        with conn:
+            conn.execute(
+                """
+                INSERT INTO jobs (
+                    id, user_id, status, progress, status_detail, input_path, output_path,
+                    created_at, finished_at, generated_files, report_date, selected_systems
+                ) VALUES (?, ?, 'completed', 100, '完成', '', ?, ?, ?, ?, '2026-09-04', ?)
+                """,
+                (
+                    job_id,
+                    admin_me["id"],
+                    str(out_dir),
+                    ts,
+                    ts,
+                    _json.dumps(report_paths, ensure_ascii=False),
+                    _json.dumps(["TOC", "GPRS", "NM1", "NM2", "NM3", "TOB"], ensure_ascii=False),
+                ),
+            )
+
+    try:
+        admin.put("/api/admin/email-settings", json={"reset_to_env": True})
+        suggestions = admin.get(f"/api/jobs/{job_id}/email-suggestions").json()["suggestions"]
+        by_name = {item["name"]: item["recipients"] for item in suggestions}
+        payload_files = [{"name": name, "recipients": by_name[name]} for name in report_names]
+
+        r_preview = admin.post(f"/api/jobs/{job_id}/preview-email", json={"files": payload_files})
+        assert r_preview.status_code == 200, r_preview.text
+        data = r_preview.json()
+        assert "password" not in data
+        assert data["smtp_configured"] is False
+        assert data["total_emails"] == 5
+        assert data["total_attachments"] == 7
+        assert data["missing_files"] == []
+
+        by_subject = {item["subject"]: item for item in data["emails"]}
+        expected_subjects = {
+            "2026-09-04 TOC巡检报告": (1, False),
+            "2026-09-04 GPRS巡检报告": (1, False),
+            "2026-09-04 网管巡检报告": (3, True),
+            "2026-09-04 TOB巡检报告": (1, False),
+            "2026-09-04 TOB周巡检报告": (1, False),
+        }
+        assert set(by_subject.keys()) == set(expected_subjects.keys())
+        for subject, (att_count, merged) in expected_subjects.items():
+            mail_item = by_subject[subject]
+            assert len(mail_item["attachments"]) == att_count
+            assert mail_item["merged"] is merged
+            assert mail_item["body"] == "各位领导，请查收2026年9月4日的巡检报告"
+
+        # 外部非白名单收件人必须返回 403
+        r_forbidden_rcpt = admin.post(
+            f"/api/jobs/{job_id}/preview-email",
+            json={"files": [{"name": "TOC2026-09-04日巡检报告.docx", "recipients": ["evil@outside.com"]}]},
+        )
+        assert r_forbidden_rcpt.status_code == 403
+
+        # 路径穿越文件名必须被拒绝
+        r_traversal = admin.post(
+            f"/api/jobs/{job_id}/preview-email",
+            json={"files": [{"name": "../../runtime/app.db", "recipients": by_name["TOC2026-09-04日巡检报告.docx"]}]},
+        )
+        assert r_traversal.status_code == 400
+
+        # 非任务归属普通用户越权预览必须返回 403
+        r_other_user = plain_user.post(
+            f"/api/jobs/{job_id}/preview-email",
+            json={"files": [{"name": "TOC2026-09-04日巡检报告.docx", "recipients": by_name["TOC2026-09-04日巡检报告.docx"]}]},
+        )
+        assert r_other_user.status_code == 403
+    finally:
+        admin.put("/api/admin/email-settings", json={"reset_to_env": True})
+        admin.delete(f"/api/admin/jobs/{job_id}")
+
+
+
 

@@ -25,6 +25,29 @@ export type JobFile = {
 
 export type EmailSuggestion = { name: string; recipients: string[] }
 
+export type EmailPreviewAttachment = {
+  name: string
+  size_bytes: number
+}
+
+export type EmailPreviewItem = {
+  to_addrs: string[]
+  subject: string
+  body: string
+  attachments: EmailPreviewAttachment[]
+  merged?: boolean
+}
+
+export type EmailPreviewResponse = {
+  total_emails: number
+  total_attachments: number
+  from_name: string
+  from_address: string
+  smtp_configured: boolean
+  emails: EmailPreviewItem[]
+  missing_files: string[]
+}
+
 export type JobTimeline = {
   step: number
   title: string

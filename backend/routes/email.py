@@ -60,31 +60,14 @@ async def api_job_email_suggestions(request: Request, job_id: str) -> JSONRespon
     return JSONResponse({"suggestions": suggestions})
 
 
-@router.post("/jobs/{job_id}/send-email")
-async def api_send_email(request: Request, job_id: str) -> JSONResponse:
-    user = require_user(request)
-    job = ensure_job_access(get_job(job_id), user)
-    if not job["output_path"]:
-        raise HTTPException(status_code=400, detail="任务尚未生成报告文件")
-    smtp = get_effective_smtp_config(
-        fallback_host=SMTP_HOST,
-        fallback_port=SMTP_PORT,
-        fallback_username=SMTP_USERNAME,
-        fallback_password=SMTP_PASSWORD,
-        fallback_from_name=SMTP_FROM_NAME,
-    )
-    if not smtp["host"] or not smtp["username"] or not smtp["password"]:
-        raise HTTPException(status_code=400, detail="邮件服务未配置，请联系管理员设置 SMTP 发件邮箱与授权码")
-
-    payload = await read_json(request)
+def _group_email_request(job, payload: dict[str, Any]) -> dict[str, dict[str, Any]]:
     files_to_send = payload.get("files", [])
     if not isinstance(files_to_send, list) or not files_to_send:
         raise HTTPException(status_code=400, detail="没有指定要发送的文件")
     if len(files_to_send) > MAX_EMAIL_FILES:
         raise HTTPException(status_code=400, detail=f"单次最多发送 {MAX_EMAIL_FILES} 个文件")
 
-    groups: dict[str, dict] = {}
-
+    groups: dict[str, dict[str, Any]] = {}
     for entry in files_to_send:
         if not isinstance(entry, dict):
             continue
@@ -107,6 +90,85 @@ async def api_send_email(request: Request, job_id: str) -> JSONResponse:
             groups[key] = {"recipients": recipients, "paths": []}
         if path not in groups[key]["paths"]:
             groups[key]["paths"].append(path)
+    return groups
+
+
+@router.post("/jobs/{job_id}/preview-email")
+async def api_preview_email(request: Request, job_id: str) -> JSONResponse:
+    user = require_user(request)
+    job = ensure_job_access(get_job(job_id), user)
+    if not job["output_path"]:
+        raise HTTPException(status_code=400, detail="任务尚未生成报告文件")
+
+    payload = await read_json(request)
+    groups = _group_email_request(job, payload)
+    if not groups:
+        raise HTTPException(status_code=400, detail="没有指定要预览的文件或有效收件人")
+
+    smtp = get_effective_smtp_config(
+        fallback_host=SMTP_HOST,
+        fallback_port=SMTP_PORT,
+        fallback_username=SMTP_USERNAME,
+        fallback_password=SMTP_PASSWORD,
+        fallback_from_name=SMTP_FROM_NAME,
+    )
+    smtp_configured = bool(smtp["host"] and smtp["username"] and smtp["password"])
+    report_date = str(job["report_date"] or "").strip() or None
+
+    emails: list[dict[str, Any]] = []
+    missing_files: list[str] = []
+    for group in groups.values():
+        attachments: list[dict[str, Any]] = []
+        attached_names: list[str] = []
+        for file_path in group["paths"]:
+            if not file_path.exists():
+                missing_files.append(file_path.name)
+                continue
+            attachments.append({"name": file_path.name, "size_bytes": file_path.stat().st_size})
+            attached_names.append(file_path.name)
+        if not attached_names:
+            continue
+        emails.append(
+            {
+                "to_addrs": group["recipients"],
+                "subject": build_email_subject(attached_names, report_date=report_date),
+                "body": build_email_body(attached_names, report_date=report_date),
+                "attachments": attachments,
+                "merged": len(attachments) > 1,
+            }
+        )
+
+    return JSONResponse(
+        {
+            "total_emails": len(emails),
+            "total_attachments": sum(len(item["attachments"]) for item in emails),
+            "from_name": smtp["from_name"] or "",
+            "from_address": smtp["username"] or "",
+            "smtp_configured": smtp_configured,
+            "emails": emails,
+            "missing_files": missing_files,
+        }
+    )
+
+
+@router.post("/jobs/{job_id}/send-email")
+async def api_send_email(request: Request, job_id: str) -> JSONResponse:
+    user = require_user(request)
+    job = ensure_job_access(get_job(job_id), user)
+    if not job["output_path"]:
+        raise HTTPException(status_code=400, detail="任务尚未生成报告文件")
+    smtp = get_effective_smtp_config(
+        fallback_host=SMTP_HOST,
+        fallback_port=SMTP_PORT,
+        fallback_username=SMTP_USERNAME,
+        fallback_password=SMTP_PASSWORD,
+        fallback_from_name=SMTP_FROM_NAME,
+    )
+    if not smtp["host"] or not smtp["username"] or not smtp["password"]:
+        raise HTTPException(status_code=400, detail="邮件服务未配置，请联系管理员设置 SMTP 发件邮箱与授权码")
+
+    payload = await read_json(request)
+    groups = _group_email_request(job, payload)
 
     report_date = str(job["report_date"] or "").strip() or None
     results: list[dict] = []

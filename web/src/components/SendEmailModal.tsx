@@ -1,8 +1,11 @@
 import {
+  ArrowLeftOutlined,
   CheckOutlined,
   CheckSquareOutlined,
   CloseCircleFilled,
   ExclamationCircleFilled,
+  EyeOutlined,
+  PaperClipOutlined,
   PlusOutlined,
   ReloadOutlined,
   SendOutlined,
@@ -16,7 +19,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { isUnauthorized, request } from '../lib/api'
 import { formatBytes } from '../lib/format'
 import { isWeeklyReportFileName } from '../lib/job'
-import type { EmailSuggestion, JobFile } from '../lib/types'
+import type { EmailPreviewResponse, EmailSuggestion, JobFile } from '../lib/types'
 import { WordDocIcon } from './brand/BrandGraphics'
 import styles from './SendEmailModal.module.css'
 
@@ -58,6 +61,8 @@ export function SendEmailModal({
   const [loading, setLoading] = useState(false)
   const [suggestionFailed, setSuggestionFailed] = useState(false)
   const [sending, setSending] = useState(false)
+  const [previewLoading, setPreviewLoading] = useState(false)
+  const [previewData, setPreviewData] = useState<EmailPreviewResponse | null>(null)
   const [failedErrorMap, setFailedErrorMap] = useState<Record<string, string>>({})
 
   useEffect(() => {
@@ -90,6 +95,8 @@ export function SendEmailModal({
       setLoading(true)
       setFailedErrorMap({})
       setSuggestionFailed(false)
+      setPreviewData(null)
+      setPreviewLoading(false)
 
       try {
         const data = await request<{ suggestions: EmailSuggestion[] }>(
@@ -238,9 +245,9 @@ export function SendEmailModal({
     setSelectedRowKeys(normalized)
   }
 
-  const handleSend = async (onlyFailed = false) => {
+  const buildSelectedPayload = (onlyFailed = false) => {
     const targetSet = onlyFailed ? new Set(failedNames) : selectedKeySet
-    const payload = entries
+    return entries
       .filter(
         (entry) =>
           targetSet.has(entry.key) &&
@@ -251,6 +258,33 @@ export function SendEmailModal({
         name: entry.name,
         recipients: entry.selectedRecipients,
       }))
+  }
+
+  const handlePreview = async () => {
+    const payload = buildSelectedPayload(false)
+    if (payload.length === 0) {
+      message.warning('请至少勾选一份已启用白名单收件人的巡检报告')
+      return
+    }
+
+    setPreviewLoading(true)
+    try {
+      const data = await request<EmailPreviewResponse>(`/jobs/${jobId}/preview-email`, {
+        method: 'POST',
+        body: JSON.stringify({ files: payload }),
+      })
+      setPreviewData(data)
+    } catch (err) {
+      if (!isUnauthorized(err)) {
+        message.error(err instanceof Error ? err.message : '生成邮件预览失败')
+      }
+    } finally {
+      setPreviewLoading(false)
+    }
+  }
+
+  const handleSend = async (onlyFailed = false) => {
+    const payload = buildSelectedPayload(onlyFailed)
 
     if (payload.length === 0) {
       message.warning('请至少勾选一份已启用白名单收件人的巡检报告')
@@ -283,7 +317,8 @@ export function SendEmailModal({
         }
         const nextFailedKeys = Object.keys(nextFailedMap)
         setFailedErrorMap(nextFailedMap)
-        // 自动将勾选收敛至失败项，防止一键重试时对已成功投递的报告重复发信
+        // 自动退回编辑表格并收敛至失败项，防止一键重试时对已成功投递的报告重复发信
+        setPreviewData(null)
         setSelectedRowKeys(
           entries
             .filter((e) => nextFailedKeys.includes(e.name) && e.allowed.length > 0)
@@ -305,6 +340,7 @@ export function SendEmailModal({
       }
 
       setFailedErrorMap({})
+      setPreviewData(null)
       message.success(`成功投递 ${result.sent?.length || payload.length} 封巡检报告邮件`)
       onCancel()
     } catch (err) {
@@ -456,138 +492,290 @@ export function SendEmailModal({
 
   return (
     <Modal
-      title="白名单邮件安全分发台"
+      title={previewData ? '邮件发送内容预览' : '白名单邮件安全分发台'}
       open={open}
       onCancel={onCancel}
       footer={null}
       width={860}
       centered
       destroyOnHidden
-      closable={!sending}
+      closable={!sending && !previewLoading}
       maskClosable={false}
-      keyboard={!sending}
+      keyboard={!sending && !previewLoading}
     >
-      <div className={styles.modalStack}>
-        {/* 顶部汇总栏与全局快捷按钮 */}
-        <div className={styles.summaryBar}>
-          <div className={styles.summaryMetrics}>
-            <span>
-              已勾选 <span className={styles.summaryNum}>{readyEntries.length}</span> /{' '}
-              <span className={styles.summaryNum}>{entries.length}</span> 份报告
-            </span>
-            <span className={styles.summaryDivider}>·</span>
-            <span>
-              覆盖 <span className={styles.summaryNum}>{uniqueRecipientCount}</span> 位收件人
-            </span>
-            {unconfiguredEntries.length > 0 && (
-              <span className={styles.summarySkipHint}>
-                （{unconfiguredEntries.length} 份无白名单已自动跳过）
+      {previewData ? (
+        <div className={styles.modalStack}>
+          <div className={styles.summaryBar}>
+            <div className={styles.summaryMetrics}>
+              <span>
+                预计发出 <span className={styles.summaryNum}>{previewData.total_emails}</span> 封邮件
               </span>
-            )}
-          </div>
+              <span className={styles.summaryDivider}>·</span>
+              <span>
+                共 <span className={styles.summaryNum}>{previewData.total_attachments}</span> 个附件
+              </span>
+              {previewData.from_address && (
+                <>
+                  <span className={styles.summaryDivider}>·</span>
+                  <span className={styles.previewSender}>
+                    发件人：
+                    {previewData.from_name
+                      ? `${previewData.from_name} <${previewData.from_address}>`
+                      : previewData.from_address}
+                  </span>
+                </>
+              )}
+              {!previewData.smtp_configured && (
+                <Tag color="warning" variant="filled">
+                  SMTP 未配置（仅预览）
+                </Tag>
+              )}
+            </div>
 
-          <div className={styles.summaryActions}>
-            <Button
-              size="small"
-              icon={<CheckSquareOutlined />}
-              disabled={loading || sending || availableEntries.length === 0}
-              onClick={handleSelectAllAvailable}
-            >
-              全选可用报告
-            </Button>
-            <Button
-              size="small"
-              icon={<UndoOutlined />}
-              disabled={loading || sending || availableEntries.length === 0}
-              onClick={handleResetDefaultWhitelist}
-            >
-              恢复默认白名单
-            </Button>
-          </div>
-        </div>
-
-        {suggestionFailed && (
-          <div className={`${styles.noticeBanner} ${styles.noticeWarning}`} role="alert">
-            <div className={styles.noticeContent}>
-              <ExclamationCircleFilled className={styles.noticeIconWarn} />
-              <div className={styles.noticeTextWrap}>
-                <span className={styles.noticeTitle}>未能读取服务端收件人白名单配置</span>
-                <span className={styles.noticeDesc}>
-                  请关闭窗口后重新打开重试；若持续出现，请联系平台管理员检查系统白名单配置。
-                </span>
-              </div>
+            <div className={styles.summaryActions}>
+              <Button
+                size="small"
+                icon={<ArrowLeftOutlined />}
+                disabled={sending}
+                onClick={() => setPreviewData(null)}
+              >
+                返回修改
+              </Button>
             </div>
           </div>
-        )}
 
-        {failedNames.length > 0 && (
-          <div className={`${styles.noticeBanner} ${styles.noticeError}`} role="alert">
-            <div className={styles.noticeContent}>
-              <CloseCircleFilled className={styles.noticeIconErr} />
-              <div className={styles.noticeTextWrap}>
-                <span className={styles.noticeTitle}>
-                  标红的 {failedNames.length} 份报告上次投递失败（已自动为您单独勾选以便重试）
-                </span>
-                <span className={styles.noticeDesc}>
-                  您可调整该行的收件人胶囊后点击右侧「一键重试失败项」或底部发送按钮重新投递。
-                </span>
+          {previewData.missing_files.length > 0 && (
+            <div className={`${styles.noticeBanner} ${styles.noticeWarning}`} role="alert">
+              <div className={styles.noticeContent}>
+                <ExclamationCircleFilled className={styles.noticeIconWarn} />
+                <div className={styles.noticeTextWrap}>
+                  <span className={styles.noticeTitle}>部分报告文件不存在</span>
+                  <span className={styles.noticeDesc}>
+                    {`以下文件在服务端不存在，实际发信时将被跳过：${previewData.missing_files.join('、')}`}
+                  </span>
+                </div>
               </div>
             </div>
-            <Button
+          )}
+
+          {previewData.emails.length === 0 ? (
+            <div className={styles.previewEmpty}>暂无可投递邮件，请返回重新检查附件或收件人配置</div>
+          ) : (
+            <div className={styles.previewList}>
+              {previewData.emails.map((item, idx) => (
+                <div key={`${idx}-${item.subject}`} className={styles.previewCard}>
+                  <div className={styles.previewCardHead}>
+                    <div className={styles.previewTitleGroup}>
+                      <span className={styles.previewIndex}>{`第 ${idx + 1} 封`}</span>
+                      <span className={styles.previewSubject}>{item.subject}</span>
+                    </div>
+                    {item.merged ? (
+                      <Tag color="processing" variant="filled">
+                        {`合并 ${item.attachments.length} 份附件`}
+                      </Tag>
+                    ) : (
+                      <Tag variant="filled">独立投递</Tag>
+                    )}
+                  </div>
+
+                  <div className={styles.previewMetaRow}>
+                    <span className={styles.previewFieldLabel}>收件人</span>
+                    <div className={styles.previewRecipientList}>
+                      {item.to_addrs.map((addr) => (
+                        <span key={addr} className={styles.previewRecipientTag}>
+                          {addr}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className={styles.previewBodySection}>
+                    <span className={styles.previewFieldLabel}>邮件正文</span>
+                    <div className={styles.previewBodyBox}>{item.body}</div>
+                  </div>
+
+                  <div className={styles.previewAttachmentSection}>
+                    <span className={styles.previewFieldLabel}>
+                      {`携带附件 (${item.attachments.length})`}
+                    </span>
+                    <div className={styles.previewAttachmentList}>
+                      {item.attachments.map((att) => (
+                        <div key={att.name} className={styles.previewAttachmentItem}>
+                          <PaperClipOutlined className={styles.previewAttachIcon} />
+                          <span className={styles.previewAttachName}>{att.name}</span>
+                          {isWeeklyReportFileName(att.name) && (
+                            <Tag color="geekblue" variant="filled">
+                              周巡检
+                            </Tag>
+                          )}
+                          <span className={styles.previewAttachSize}>
+                            {formatBytes(att.size_bytes)}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          <div className={styles.footerBar}>
+            <span className={styles.footerHint}>
+              以上邮件标题、正文及附件分组与实际投递结果完全一致
+            </span>
+            <div className={styles.footerButtons}>
+              <Button
+                icon={<ArrowLeftOutlined />}
+                disabled={sending}
+                onClick={() => setPreviewData(null)}
+              >
+                返回修改
+              </Button>
+              <Button
+                type="primary"
+                icon={<SendOutlined />}
+                loading={sending}
+                disabled={previewData.total_emails === 0}
+                onClick={() => void handleSend(false)}
+              >
+                {`确认并立即分发 (${previewData.total_emails} 封)`}
+              </Button>
+            </div>
+          </div>
+        </div>
+      ) : (
+        <div className={styles.modalStack}>
+          {/* 顶部汇总栏与全局快捷按钮 */}
+          <div className={styles.summaryBar}>
+            <div className={styles.summaryMetrics}>
+              <span>
+                已勾选 <span className={styles.summaryNum}>{readyEntries.length}</span> /{' '}
+                <span className={styles.summaryNum}>{entries.length}</span> 份报告
+              </span>
+              <span className={styles.summaryDivider}>·</span>
+              <span>
+                覆盖 <span className={styles.summaryNum}>{uniqueRecipientCount}</span> 位收件人
+              </span>
+              {unconfiguredEntries.length > 0 && (
+                <span className={styles.summarySkipHint}>
+                  （{unconfiguredEntries.length} 份无白名单已自动跳过）
+                </span>
+              )}
+            </div>
+
+            <div className={styles.summaryActions}>
+              <Button
+                size="small"
+                icon={<CheckSquareOutlined />}
+                disabled={loading || sending || previewLoading || availableEntries.length === 0}
+                onClick={handleSelectAllAvailable}
+              >
+                全选可用报告
+              </Button>
+              <Button
+                size="small"
+                icon={<UndoOutlined />}
+                disabled={loading || sending || previewLoading || availableEntries.length === 0}
+                onClick={handleResetDefaultWhitelist}
+              >
+                恢复默认白名单
+              </Button>
+            </div>
+          </div>
+
+          {suggestionFailed && (
+            <div className={`${styles.noticeBanner} ${styles.noticeWarning}`} role="alert">
+              <div className={styles.noticeContent}>
+                <ExclamationCircleFilled className={styles.noticeIconWarn} />
+                <div className={styles.noticeTextWrap}>
+                  <span className={styles.noticeTitle}>未能读取服务端收件人白名单配置</span>
+                  <span className={styles.noticeDesc}>
+                    请关闭窗口后重新打开重试；若持续出现，请联系平台管理员检查系统白名单配置。
+                  </span>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {failedNames.length > 0 && (
+            <div className={`${styles.noticeBanner} ${styles.noticeError}`} role="alert">
+              <div className={styles.noticeContent}>
+                <CloseCircleFilled className={styles.noticeIconErr} />
+                <div className={styles.noticeTextWrap}>
+                  <span className={styles.noticeTitle}>
+                    标红的 {failedNames.length} 份报告上次投递失败（已自动为您单独勾选以便重试）
+                  </span>
+                  <span className={styles.noticeDesc}>
+                    您可调整该行的收件人胶囊后点击右侧「一键重试失败项」或底部发送按钮重新投递。
+                  </span>
+                </div>
+              </div>
+              <Button
+                size="small"
+                danger
+                type="primary"
+                icon={<ReloadOutlined />}
+                loading={sending}
+                disabled={previewLoading}
+                onClick={() => void handleSend(true)}
+              >
+                一键重试失败项 ({failedNames.length})
+              </Button>
+            </div>
+          )}
+
+          <div className={styles.tableBox}>
+            <Table<FileMailEntry>
+              rowKey="key"
               size="small"
-              danger
-              type="primary"
-              icon={<ReloadOutlined />}
-              loading={sending}
-              onClick={() => void handleSend(true)}
-            >
-              一键重试失败项 ({failedNames.length})
-            </Button>
+              dataSource={entries}
+              columns={columns}
+              loading={loading}
+              pagination={false}
+              scroll={{ y: 380 }}
+              rowSelection={{
+                selectedRowKeys,
+                onChange: handleRowSelectionChange,
+                getCheckboxProps: (record) => ({
+                  disabled: record.allowed.length === 0 || sending || previewLoading,
+                  name: record.name,
+                }),
+              }}
+            />
           </div>
-        )}
 
-        <div className={styles.tableBox}>
-          <Table<FileMailEntry>
-            rowKey="key"
-            size="small"
-            dataSource={entries}
-            columns={columns}
-            loading={loading}
-            pagination={false}
-            scroll={{ y: 380 }}
-            rowSelection={{
-              selectedRowKeys,
-              onChange: handleRowSelectionChange,
-              getCheckboxProps: (record) => ({
-                disabled: record.allowed.length === 0 || sending,
-                name: record.name,
-              }),
-            }}
-          />
-        </div>
-
-        <div className={styles.footerBar}>
-          <span className={styles.footerHint}>
-            网管 1/2/3 同收件人将自动合并为 1 封（多附件），其余报告均按份独立投递
-          </span>
-          <div className={styles.footerButtons}>
-            <Button onClick={onCancel} disabled={sending}>
-              取消
-            </Button>
-            <Button
-              type="primary"
-              icon={<SendOutlined />}
-              loading={sending}
-              disabled={loading || readyEntries.length === 0}
-              onClick={() => void handleSend(false)}
-            >
-              {failedNames.length > 0
-                ? `重新发送所选 (${readyEntries.length} 份)`
-                : `立即分发 (${readyEntries.length} 份)`}
-            </Button>
+          <div className={styles.footerBar}>
+            <span className={styles.footerHint}>
+              网管 1/2/3 同收件人将自动合并为 1 封（多附件），其余报告均按份独立投递
+            </span>
+            <div className={styles.footerButtons}>
+              <Button onClick={onCancel} disabled={sending || previewLoading}>
+                取消
+              </Button>
+              <Button
+                icon={<EyeOutlined />}
+                loading={previewLoading}
+                disabled={loading || sending || readyEntries.length === 0}
+                onClick={() => void handlePreview()}
+              >
+                预览邮件
+              </Button>
+              <Button
+                type="primary"
+                icon={<SendOutlined />}
+                loading={sending}
+                disabled={loading || previewLoading || readyEntries.length === 0}
+                onClick={() => void handleSend(false)}
+              >
+                {failedNames.length > 0
+                  ? `重新发送所选 (${readyEntries.length} 份)`
+                  : `立即分发 (${readyEntries.length} 份)`}
+              </Button>
+            </div>
           </div>
         </div>
-      </div>
+      )}
     </Modal>
   )
 }

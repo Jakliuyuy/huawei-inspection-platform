@@ -27,7 +27,12 @@ from backend.config import (
 )
 from backend.payloads import read_json
 from backend.email_service import is_valid_email, send_emails
-from backend.mail import build_email_subject, suggested_recipients_for_file
+from backend.mail import (
+    build_email_body,
+    build_email_subject,
+    email_group_key,
+    suggested_recipients_for_file,
+)
 from backend.mail_settings import get_effective_smtp_config
 from backend.paths import job_report_names, resolve_job_report_path
 from backend.queries import ensure_job_access, get_job
@@ -97,11 +102,13 @@ async def api_send_email(request: Request, job_id: str) -> JSONResponse:
                 raise HTTPException(status_code=400, detail=f"收件人地址 {addr} 格式不合法")
             if addr not in allowed:
                 raise HTTPException(status_code=403, detail=f"收件人 {addr} 不在 {path.name} 的允许范围内")
-        key = ",".join(sorted(recipients))
+        key = email_group_key(path.name, recipients)
         if key not in groups:
             groups[key] = {"recipients": recipients, "paths": []}
-        groups[key]["paths"].append(path)
+        if path not in groups[key]["paths"]:
+            groups[key]["paths"].append(path)
 
+    report_date = str(job["report_date"] or "").strip() or None
     results: list[dict] = []
     errors: list[dict] = []
 
@@ -124,8 +131,8 @@ async def api_send_email(request: Request, job_id: str) -> JSONResponse:
             messages.append(
                 {
                     "to_addrs": group["recipients"],
-                    "subject": build_email_subject(attached_names),
-                    "body": f"您好，\n\n附件为本次生成的巡检报告，共 {len(all_attachments)} 个文件。\n\n此邮件由华为巡检云平台自动发送。",
+                    "subject": build_email_subject(attached_names, report_date=report_date),
+                    "body": build_email_body(attached_names, report_date=report_date),
                     "attachments": all_attachments,
                     "names": attached_names,
                 }

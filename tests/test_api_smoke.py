@@ -1424,7 +1424,7 @@ def test_tob_friday_job_email_suggestions_and_mail_subject(admin):
     """周五 TOB 任务端到端验证：自动生成日+周两份 DOCX，共享 TOB 白名单且邮件主题正确。"""
     import time
     from backend.jobs import require_locked_report
-    from backend.mail import build_email_subject, suggested_recipients_for_file
+    from backend.mail import build_email_body, build_email_subject, suggested_recipients_for_file
     from core.report_service import GenerationSummary
 
     buf = io.BytesIO()
@@ -1470,10 +1470,11 @@ def test_tob_friday_job_email_suggestions_and_mail_subject(admin):
     )
     assert len(by_name["TOB2026-8.31-9.4周巡检报告.docx"]) > 0
 
-    assert build_email_subject(["TOB2026-8.31-9.4周巡检报告.docx"]) == "TOB2026-8.31-9.4周巡检报告"
+    assert build_email_subject(["TOB2026-8.31-9.4周巡检报告.docx"]) == "2026-09-04 TOB周巡检报告"
+    assert build_email_subject(["TOB2026-09-04日巡检报告.docx"]) == "2026-09-04 TOB巡检报告"
     assert (
-        build_email_subject(["TOB2026-09-04日巡检报告.docx", "TOB2026-8.31-9.4周巡检报告.docx"])
-        == "TOB网设备日/周巡检报告_9月4日"
+        build_email_body(["TOB2026-09-04日巡检报告.docx"], report_date="2026-09-04")
+        == "各位领导，请查收2026年9月4日的巡检报告"
     )
 
     # 动态锁定版本在周五生成 2 份 TOB 报告时应通过校验
@@ -1523,5 +1524,140 @@ def test_spa_static_files_no_cache_and_asset_404(tmp_path):
 
         r_asset_missing = test_client.get("/app/assets/missing-chunk.js")
         assert r_asset_missing.status_code == 404
+
+
+def test_email_grouping_subject_and_body_policy(admin, app_module, monkeypatch):
+    """验证邮件分组（仅网管 1/2/3 合并）、标题与正文新规及防重复附件。"""
+    import json as _json
+
+    import backend.routes.email as email_route
+    from backend.config import config, now_local
+    from backend.db import db_session
+    from backend.mail import build_email_body, build_email_subject, email_group_key
+
+    admin_me = admin.get("/api/auth/me").json()
+    job_id = "20260904-mail-policy-1"
+    out_dir = config.report_dir / job_id
+    out_dir.mkdir(parents=True, exist_ok=True)
+    report_names = [
+        "TOC2026-09-04日巡检报告.docx",
+        "GPRS系统网络设备2026-09-04日巡检报告.docx",
+        "网管1系统网络设备2026-09-04日巡检报告.docx",
+        "网管2系统网络设备2026-09-04日巡检报告.docx",
+        "网管3系统网络设备2026-09-04日巡检报告.docx",
+        "TOB2026-09-04日巡检报告.docx",
+        "TOB2026-8.31-9.4周巡检报告.docx",
+        "短信系统网络设备2026-09-04日巡检报告.docx",
+        "智能网络设备2026-09-04日巡检报告.docx",
+    ]
+    report_paths = []
+    for name in report_names:
+        file_path = out_dir / name
+        file_path.write_bytes(b"PK\x03\x04mail-policy-test")
+        report_paths.append(str(file_path))
+
+    ts = now_local().isoformat()
+    with db_session() as conn:
+        with conn:
+            conn.execute(
+                """
+                INSERT INTO jobs (
+                    id, user_id, status, progress, status_detail, input_path, output_path,
+                    created_at, finished_at, generated_files, report_date, selected_systems
+                ) VALUES (?, ?, 'completed', 100, '完成', '', ?, ?, ?, ?, '2026-09-04', ?)
+                """,
+                (
+                    job_id,
+                    admin_me["id"],
+                    str(out_dir),
+                    ts,
+                    ts,
+                    _json.dumps(report_paths, ensure_ascii=False),
+                    _json.dumps(
+                        ["TOC", "GPRS", "NM1", "NM2", "NM3", "TOB", "SMS", "IntelligentNet"],
+                        ensure_ascii=False,
+                    ),
+                ),
+            )
+
+    captured_messages: list[dict] = []
+
+    def fake_send_emails(**kwargs):
+        captured_messages.extend(kwargs["messages"])
+        return [{"ok": True, "refused": [], "error": ""} for _ in kwargs["messages"]]
+
+    monkeypatch.setattr(email_route, "SMTP_HOST", "smtp.policy.test")
+    monkeypatch.setattr(email_route, "SMTP_USERNAME", "policy-sender@example.com")
+    monkeypatch.setattr(email_route, "SMTP_PASSWORD", "policy-secret")
+    monkeypatch.setattr(email_route, "send_emails", fake_send_emails)
+
+    try:
+        admin.put("/api/admin/email-settings", json={"reset_to_env": True})
+        suggestions = admin.get(f"/api/jobs/{job_id}/email-suggestions").json()["suggestions"]
+        by_name = {item["name"]: item["recipients"] for item in suggestions}
+        assert all(len(by_name[name]) > 0 for name in report_names)
+
+        payload_files = [{"name": name, "recipients": by_name[name]} for name in report_names]
+        # 重复提交同名 TOC 文件与同收件人，验证不重复成封且不重复附带附件
+        payload_files.append({"name": "TOC2026-09-04日巡检报告.docx", "recipients": by_name["TOC2026-09-04日巡检报告.docx"]})
+
+        r_send = admin.post(f"/api/jobs/{job_id}/send-email", json={"files": payload_files})
+        assert r_send.status_code == 200, r_send.text
+        assert r_send.json()["ok"] is True
+
+        # 共 7 封邮件：网管 1/2/3 合并 1 封，其余 TOC/GPRS/TOB日报/TOB周报/短信/智能网各发 1 封
+        assert len(captured_messages) == 7
+
+        by_subject = {msg["subject"]: msg for msg in captured_messages}
+        expected_subjects = {
+            "2026-09-04 TOC巡检报告": 1,
+            "2026-09-04 GPRS巡检报告": 1,
+            "2026-09-04 网管巡检报告": 3,
+            "2026-09-04 TOB巡检报告": 1,
+            "2026-09-04 TOB周巡检报告": 1,
+            "2026-09-04 短信巡检报告": 1,
+            "2026-09-04 智能网巡检报告": 1,
+        }
+        assert set(by_subject.keys()) == set(expected_subjects.keys())
+        for subject, att_count in expected_subjects.items():
+            msg = by_subject[subject]
+            assert len(msg["attachments"]) == att_count
+            assert msg["body"] == "各位领导，请查收2026年9月4日的巡检报告"
+
+        netmgmt_msg = by_subject["2026-09-04 网管巡检报告"]
+        assert [name for name, _ in netmgmt_msg["attachments"]] == [
+            "网管1系统网络设备2026-09-04日巡检报告.docx",
+            "网管2系统网络设备2026-09-04日巡检报告.docx",
+            "网管3系统网络设备2026-09-04日巡检报告.docx",
+        ]
+
+        # 补充各类文件名、跨年周巡检、网管单发、自定义系统及分组键边界断言
+        assert build_email_subject(["软交换网络设备2026-12-04日巡检报告.docx"]) == "2026-12-04 软交换巡检报告"
+        assert (
+            build_email_subject(["西藏移动5GToB（华为） 交换机设备月巡检报告2026-12-04.docx"])
+            == "2026-12-04 西藏5GToB月巡检报告"
+        )
+        assert build_email_subject(["TOB2025.12.29-2026.1.2周巡检报告.docx"]) == "2026-01-02 TOB周巡检报告"
+        assert (
+            build_email_body(["TOB2025.12.29-2026.1.2周巡检报告.docx"])
+            == "各位领导，请查收2026年1月2日的巡检报告"
+        )
+        assert build_email_subject(["网管2系统网络设备2026-12-04日巡检报告.docx"]) == "2026-12-04 网管巡检报告"
+        assert build_email_subject(["核心网关2026-12-04日巡检报告.docx"]) == "2026-12-04 核心网关巡检报告"
+
+        assert email_group_key(
+            "网管1系统网络设备2026-12-04日巡检报告.docx", ["a@x.com"]
+        ) != email_group_key(
+            "网管2系统网络设备2026-12-04日巡检报告.docx", ["b@x.com"]
+        )
+        assert email_group_key(
+            "网管1系统网络设备2026-12-04日巡检报告.docx", ["a@x.com", "b@x.com"]
+        ) == email_group_key(
+            "网管2系统网络设备2026-12-04日巡检报告.docx", ["b@x.com", "a@x.com"]
+        )
+    finally:
+        admin.put("/api/admin/email-settings", json={"reset_to_env": True})
+        admin.delete(f"/api/admin/jobs/{job_id}")
+
 
 

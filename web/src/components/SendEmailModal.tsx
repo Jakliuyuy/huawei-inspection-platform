@@ -568,7 +568,7 @@ export function SendEmailModal({
 
         <div className={styles.footerBar}>
           <span className={styles.footerHint}>
-            相同收件人组合的多份报告将由后端合并连接高效投递
+            网管 1/2/3 同收件人将自动合并为 1 封（多附件），其余报告均按份独立投递
           </span>
           <div className={styles.footerButtons}>
             <Button onClick={onCancel} disabled={sending}>

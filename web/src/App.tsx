@@ -154,7 +154,10 @@ function RouterApp(): JSX.Element {
         />
         <Route path="/tasks/new" element={guard(<NewTaskPage />)} />
         <Route path="/tasks/:jobId" element={guard(<TaskDetailPage />)} />
-        <Route path="/admin" element={guard(<AdminPage localMode={localMode} />, true)} />
+        <Route
+          path="/admin"
+          element={guard(<AdminPage localMode={localMode} currentUser={user} />, true)}
+        />
         <Route
           path="*"
           element={

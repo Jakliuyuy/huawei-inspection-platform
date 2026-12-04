@@ -106,17 +106,24 @@ export const AUDIT_ACTION_META: Record<string, AuditActionMeta> = {
   job_completed: meta('巡检任务完成', 'task'),
   job_failed: meta('巡检任务失败', 'danger'),
 
-  // 3. 报告下载与邮件投递 (5)
+  // 3. 报告下载与邮件投递 (6)
   download_bundle: meta('下载任务整包 ZIP', 'delivery'),
   download_file: meta('下载单份巡检报告', 'delivery'),
   report_download: meta('归档中心下载报告', 'delivery'),
   system_artifact_download: meta('下载模板/VBS脚本', 'delivery'),
   send_email: meta('白名单邮件投递', 'delivery'),
+  smtp_test_sent: meta('SMTP 连通测试', 'delivery'),
 
-  // 4. 平台治理、账号与动态巡检生命周期 (9)
+  // 4. 平台治理、账号与动态巡检生命周期 (15)
   user_created: meta('创建平台账号', 'config'),
+  user_role_updated: meta('变更用户角色', 'config'),
+  user_status_updated: meta('启停用户账号', 'config'),
   password_reset: meta('管理员重置密码', 'config'),
   announcement_updated: meta('更新系统公告', 'config'),
+  smtp_config_updated: meta('更新 SMTP 配置', 'config'),
+  smtp_config_reset: meta('恢复默认 SMTP', 'config'),
+  system_recipients_updated: meta('更新系统白名单', 'config'),
+  system_recipients_reset: meta('恢复默认白名单', 'config'),
   system_draft_created: meta('导入模板创建草稿', 'config'),
   system_draft_updated: meta('保存系统草稿校对', 'config'),
   system_version_built: meta('构建生成 VBS 脚本', 'config'),
@@ -124,11 +131,11 @@ export const AUDIT_ACTION_META: Record<string, AuditActionMeta> = {
   system_version_published: meta('发布动态巡检版本', 'config'),
   system_version_activated: meta('回滚激活历史版本', 'config'),
 
-  // 5. 高危删除操作 (3+)
+  // 5. 高危删除操作 (4+)
   job_deleted: meta('删除巡检任务', 'danger'),
   report_deleted: meta('删除归档报告', 'danger'),
   system_draft_deleted: meta('删除系统草稿', 'danger'),
-  user_deleted: meta('删除平台账号', 'danger'),
+  user_deleted: meta('删除用户', 'danger'),
   email_sent: meta('白名单邮件投递', 'delivery'),
 }
 

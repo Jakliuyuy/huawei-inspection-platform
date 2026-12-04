@@ -3,6 +3,8 @@ export type User = {
   username: string
   is_admin: boolean
   role_label: string
+  is_active?: boolean
+  job_count?: number
   created_at: string
   last_login_at: string | null
 }
@@ -270,6 +272,20 @@ export type SystemConfigItem = {
   hosts: SystemConfigHost[]
   host_names: string[]
   recipients: string[]
+  default_recipients?: string[]
+  recipients_overridden?: boolean
+}
+
+export type EmailSettingsResponse = {
+  host: string
+  port: number
+  username: string
+  from_name: string
+  has_password: boolean
+  configured: boolean
+  source: 'database' | 'env' | 'unconfigured'
+  updated_at?: string | null
+  updated_by?: string | null
 }
 
 export type SystemConfigsResponse = {

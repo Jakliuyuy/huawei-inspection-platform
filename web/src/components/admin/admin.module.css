@@ -553,6 +553,22 @@
   color: var(--app-text-2);
 }
 
+.avatarBadgeDisabled {
+  background: var(--app-error-bg);
+  border-color: var(--app-error-border);
+  color: var(--app-error);
+  opacity: 0.75;
+}
+
+.userNameText {
+  color: var(--app-text);
+}
+
+.userNameMuted {
+  color: var(--app-text-3);
+  text-decoration: line-through;
+}
+
 .reportDocCell {
   display: flex;
   align-items: center;
@@ -606,9 +622,49 @@
 
 .userGrid {
   display: grid;
-  grid-template-columns: minmax(0, 1.45fr) minmax(340px, 1fr);
+  grid-template-columns: minmax(0, 1.6fr) 340px;
   gap: 14px;
   align-items: start;
+}
+
+.userSummaryStrip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.summaryChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--app-border);
+  background: var(--app-bg-subtle);
+  color: var(--app-text-2);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.summaryChipPrimary {
+  border-color: var(--app-primary-border);
+  background: var(--app-primary-bg);
+  color: var(--app-primary);
+}
+
+.summaryChipDanger {
+  border-color: var(--app-error-border);
+  background: var(--app-error-bg);
+  color: var(--app-error);
+}
+
+.userActions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex-wrap: wrap;
 }
 
 .cardHeaderBar {
@@ -776,7 +832,167 @@
   margin-top: 18px;
 }
 
+/* ---------------------------------------------------------------- SMTP 网关配置与白名单编辑弹窗 */
+
+.smtpHeaderTitleRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.smtpFormGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0 14px;
+}
+
+.smtpPasswordField {
+  grid-column: span 2;
+}
+
+.fullWidthInput {
+  width: 100%;
+}
+
+.smtpFooterBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-top: 12px;
+  border-top: 1px solid var(--app-border-2);
+}
+
+.smtpTestSummary {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  margin-bottom: 14px;
+  border-radius: var(--app-radius);
+  border: 1px solid var(--app-border-2);
+  background: var(--app-bg-subtle);
+  font-size: 12.5px;
+}
+
+.whitelistFieldBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.whitelistFieldHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.fieldLabel {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--app-text);
+}
+
+.whitelistCountError {
+  font-family: var(--app-font-code);
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--app-error);
+}
+
+.whitelistError {
+  padding: 8px 10px;
+  border-radius: var(--app-radius-sm);
+  border: 1px solid var(--app-error-border);
+  background: var(--app-error-bg);
+  color: var(--app-error);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.whitelistDefaultsBox {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: var(--app-radius);
+  border: 1px solid var(--app-border-2);
+  background: var(--app-bg-subtle);
+}
+
+.defaultEmailBtn {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: var(--app-radius-sm);
+  border: 1px solid var(--app-border);
+  background: var(--app-bg-container);
+  color: var(--app-text-2);
+  font-family: var(--app-font-code);
+  font-size: 11.5px;
+  line-height: 1.5;
+  cursor: pointer;
+  transition:
+    border-color var(--app-transition),
+    background-color var(--app-transition),
+    color var(--app-transition);
+}
+
+.defaultEmailBtn:hover:not(:disabled) {
+  border-color: var(--app-primary-border);
+  background: var(--app-primary-bg);
+  color: var(--app-primary);
+}
+
+.defaultEmailBtnActive {
+  border-color: var(--app-border-2);
+  background: var(--app-bg-subtle);
+  color: var(--app-text-3);
+  cursor: default;
+}
+
+.whitelistFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 18px;
+}
+
+.feedbackBanner {
+  padding: 10px 12px;
+  margin-top: 12px;
+  border-radius: var(--app-radius);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.feedbackSuccess {
+  border: 1px solid var(--app-success-border);
+  background: var(--app-success-bg);
+  color: var(--app-success);
+}
+
+.feedbackError {
+  border: 1px solid var(--app-error-border);
+  background: var(--app-error-bg);
+  color: var(--app-error);
+}
+
 /* ---------------------------------------------------------------- 响应式断点 */
+
+@media (max-width: 1280px) {
+  .userGrid {
+    grid-template-columns: 1fr;
+  }
+}
 
 @media (max-width: 1180px) {
   .bentoGrid4 {
@@ -790,9 +1006,15 @@
   .finderPane:last-child {
     grid-column: 1 / -1;
   }
+}
 
-  .userGrid {
+@media (max-width: 900px) {
+  .smtpFormGrid {
     grid-template-columns: 1fr;
+  }
+
+  .smtpPasswordField {
+    grid-column: auto;
   }
 }
 

@@ -1,4 +1,6 @@
 import {
+  CheckCircleOutlined,
+  DeleteOutlined,
   EyeOutlined,
   KeyOutlined,
   NotificationOutlined,
@@ -6,10 +8,21 @@ import {
   SafetyCertificateOutlined,
   SearchOutlined,
   SendOutlined,
+  StopOutlined,
+  SwapOutlined,
   TeamOutlined,
   UndoOutlined,
 } from '@ant-design/icons'
-import { App as AntApp, Button, Form, Input, Table, Tag } from 'antd'
+import {
+  App as AntApp,
+  Button,
+  Form,
+  Input,
+  Popconfirm,
+  Table,
+  Tag,
+  Tooltip,
+} from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { useMemo, useState } from 'react'
 
@@ -131,25 +144,39 @@ function AnnouncementBroadcastCard({
 
 export function UserManagementSection({
   users,
+  currentUser,
   loading,
   announcement,
   onOpenCreateUser,
   onOpenResetPassword,
+  onToggleRole,
+  onToggleStatus,
+  onDeleteUser,
   onAnnouncementSaved,
 }: {
   users: User[]
+  currentUser: User | null
   loading: boolean
   announcement: string
   onOpenCreateUser: () => void
   onOpenResetPassword: (user: User) => void
+  onToggleRole: (user: User, nextIsAdmin: boolean) => void | Promise<void>
+  onToggleStatus: (user: User, nextIsActive: boolean) => void | Promise<void>
+  onDeleteUser: (user: User) => void | Promise<void>
   onAnnouncementSaved: (content: string) => void
 }) {
   const [keyword, setKeyword] = useState('')
+  const [busyAction, setBusyAction] = useState<string | null>(null)
 
-  const adminCount = useMemo(
-    () => users.filter((item) => item.is_admin).length,
-    [users],
-  )
+  const stats = useMemo(() => {
+    const adminCount = users.filter((item) => item.is_admin).length
+    const disabledCount = users.filter((item) => item.is_active === false).length
+    return {
+      total: users.length,
+      adminCount,
+      disabledCount,
+    }
+  }, [users])
 
   const filteredUsers = useMemo(() => {
     const q = keyword.trim().toLowerCase()
@@ -161,45 +188,86 @@ export function UserManagementSection({
     )
   }, [users, keyword])
 
+  const runAction = async (key: string, fn: () => void | Promise<void>) => {
+    setBusyAction(key)
+    try {
+      await fn()
+    } finally {
+      setBusyAction((prev) => (prev === key ? null : prev))
+    }
+  }
+
   const columns: ColumnsType<User> = [
     {
-      title: '平台账号',
+      title: '用户名',
       dataIndex: 'username',
       width: 175,
-      render: (username: string, record) => (
-        <span className={styles.userRowLabel}>
-          <span
-            className={`${styles.avatarBadge} ${
-              record.is_admin ? '' : styles.avatarBadgeNeutral
-            }`}
-          >
-            {username.slice(0, 1).toUpperCase()}
+      render: (username: string, record) => {
+        const isSelf = currentUser?.id === record.id
+        const isActive = record.is_active !== false
+        return (
+          <span className={styles.userRowLabel}>
+            <span
+              className={`${styles.avatarBadge} ${
+                !isActive
+                  ? styles.avatarBadgeDisabled
+                  : record.is_admin
+                    ? ''
+                    : styles.avatarBadgeNeutral
+              }`}
+            >
+              {username.slice(0, 1).toUpperCase()}
+            </span>
+            <strong className={isActive ? styles.userNameText : styles.userNameMuted}>
+              {username}
+            </strong>
+            {isSelf && (
+              <Tag variant="filled" color="cyan">
+                当前
+              </Tag>
+            )}
           </span>
-          <strong>{username}</strong>
-        </span>
-      ),
+        )
+      },
     },
     {
-      title: '权限角色',
+      title: '角色',
       dataIndex: 'role_label',
-      width: 120,
+      width: 112,
       render: (roleLabel: string, record) =>
         record.is_admin ? (
           <Tag variant="filled" color="blue" icon={<SafetyCertificateOutlined />}>
-            {roleLabel}
+            {roleLabel || '管理员'}
           </Tag>
         ) : (
-          <Tag variant="filled">{roleLabel}</Tag>
+          <Tag variant="filled">{roleLabel || '普通用户'}</Tag>
         ),
     },
     {
-      title: '创建时间',
-      width: 165,
-      render: (_, record) => <TimeText value={record.created_at} />,
+      title: '状态',
+      key: 'status',
+      width: 88,
+      render: (_, record) =>
+        record.is_active === false ? (
+          <Tag variant="filled" color="error">
+            已停用
+          </Tag>
+        ) : (
+          <Tag variant="filled" color="success">
+            正常
+          </Tag>
+        ),
     },
     {
-      title: '最近登录',
-      width: 185,
+      title: '任务数',
+      key: 'job_count',
+      width: 78,
+      align: 'right',
+      render: (_, record) => <MonoText>{record.job_count ?? 0}</MonoText>,
+    },
+    {
+      title: '最后登录',
+      width: 165,
       render: (_, record) =>
         record.last_login_at ? (
           <div className={styles.jobCellStack}>
@@ -212,34 +280,176 @@ export function UserManagementSection({
     },
     {
       title: '操作',
-      width: 115,
-      render: (_, record) => (
-        <Button
-          type="link"
-          size="small"
-          icon={<KeyOutlined />}
-          onClick={() => onOpenResetPassword(record)}
-        >
-          重置密码
-        </Button>
-      ),
+      key: 'actions',
+      width: 318,
+      render: (_, record) => {
+        const isSelf = currentUser?.id === record.id
+        const isLocal = record.username === 'local'
+        const isActive = record.is_active !== false
+        const jobCount = record.job_count ?? 0
+
+        const roleDisabledReason = isSelf ? '不能修改当前登录账号的角色' : null
+        const statusDisabledReason = isSelf
+          ? '不能停用当前登录账号'
+          : isLocal
+            ? '系统内置 local 账号不可停用'
+            : null
+        const deleteDisabledReason = isSelf
+          ? '不能删除当前登录账号'
+          : isLocal
+            ? '系统内置 local 账号不可删除'
+            : jobCount > 0
+              ? '该用户有关联巡检任务，请改用停用账号'
+              : null
+
+        const roleActionKey = `${record.id}:role`
+        const statusActionKey = `${record.id}:status`
+        const deleteActionKey = `${record.id}:delete`
+
+        return (
+          <div className={styles.userActions}>
+            {roleDisabledReason ? (
+              <Tooltip title={roleDisabledReason}>
+                <span>
+                  <Button type="link" size="small" icon={<SwapOutlined />} disabled>
+                    {record.is_admin ? '降为普通用户' : '设为管理员'}
+                  </Button>
+                </span>
+              </Tooltip>
+            ) : (
+              <Popconfirm
+                title={
+                  record.is_admin
+                    ? `确认将「${record.username}」降为普通用户？`
+                    : `确认将「${record.username}」设为管理员？`
+                }
+                description={
+                  record.is_admin
+                    ? '降权后该账号将无法访问系统治理中心与 SMTP / 白名单配置。'
+                    : '升级后该账号将获得全部治理配置、用户管理与安全审计权限。'
+                }
+                okText="确认变更"
+                cancelText="取消"
+                onConfirm={() =>
+                  void runAction(roleActionKey, () =>
+                    onToggleRole(record, !record.is_admin),
+                  )
+                }
+              >
+                <Button
+                  type="link"
+                  size="small"
+                  icon={<SwapOutlined />}
+                  loading={busyAction === roleActionKey}
+                >
+                  {record.is_admin ? '降为普通用户' : '设为管理员'}
+                </Button>
+              </Popconfirm>
+            )}
+
+            {statusDisabledReason ? (
+              <Tooltip title={statusDisabledReason}>
+                <span>
+                  <Button
+                    type="link"
+                    size="small"
+                    icon={isActive ? <StopOutlined /> : <CheckCircleOutlined />}
+                    disabled
+                  >
+                    {isActive ? '停用' : '启用'}
+                  </Button>
+                </span>
+              </Tooltip>
+            ) : (
+              <Popconfirm
+                title={
+                  isActive
+                    ? `确认停用账号「${record.username}」？`
+                    : `确认重新启用账号「${record.username}」？`
+                }
+                description={
+                  isActive
+                    ? '停用后该账号将被立即强制下线且无法登录'
+                    : '启用后该账号可立即使用原凭据恢复登录'
+                }
+                okText={isActive ? '确认停用' : '确认启用'}
+                cancelText="取消"
+                okButtonProps={isActive ? { danger: true } : undefined}
+                onConfirm={() =>
+                  void runAction(statusActionKey, () =>
+                    onToggleStatus(record, !isActive),
+                  )
+                }
+              >
+                <Button
+                  type="link"
+                  size="small"
+                  danger={isActive}
+                  icon={isActive ? <StopOutlined /> : <CheckCircleOutlined />}
+                  loading={busyAction === statusActionKey}
+                >
+                  {isActive ? '停用' : '启用'}
+                </Button>
+              </Popconfirm>
+            )}
+
+            <Button
+              type="link"
+              size="small"
+              icon={<KeyOutlined />}
+              onClick={() => onOpenResetPassword(record)}
+            >
+              重置密码
+            </Button>
+
+            {deleteDisabledReason ? (
+              <Tooltip title={deleteDisabledReason}>
+                <span>
+                  <Button type="link" size="small" danger icon={<DeleteOutlined />} disabled>
+                    删除
+                  </Button>
+                </span>
+              </Tooltip>
+            ) : (
+              <Popconfirm
+                title={`确认永久删除账号「${record.username}」？`}
+                description="删除操作不可撤销，该账号的所有在线会话与暂存数据将被一并清理。"
+                okText="确认删除"
+                cancelText="取消"
+                okButtonProps={{ danger: true }}
+                onConfirm={() =>
+                  void runAction(deleteActionKey, () => onDeleteUser(record))
+                }
+              >
+                <Button
+                  type="link"
+                  size="small"
+                  danger
+                  icon={<DeleteOutlined />}
+                  loading={busyAction === deleteActionKey}
+                >
+                  删除
+                </Button>
+              </Popconfirm>
+            )}
+          </div>
+        )
+      },
     },
   ]
 
   return (
     <div className={styles.userGrid}>
-      {/* 左栏：账号权限表 */}
+      {/* 左栏：完整账号治理工作台 */}
       <div className={styles.panelCard}>
         <div className={styles.cardHeaderBar}>
           <div className={styles.cardTitleGroup}>
             <h3 className={styles.cardTitle}>
               <TeamOutlined />
-              平台账号与权限目录
+              平台账号治理工作台
             </h3>
             <span className={styles.cardSubtitle}>
-              共 <MonoText>{users.length}</MonoText> 个账号 · 管理员{' '}
-              <MonoText>{adminCount}</MonoText> 名 · 普通操作员{' '}
-              <MonoText>{Math.max(0, users.length - adminCount)}</MonoText> 名
+              支持角色权限升降、即时停用踢下线、密码重置与安全删除防护
             </span>
           </div>
           <Button
@@ -252,14 +462,31 @@ export function UserManagementSection({
         </div>
 
         <div className={styles.panelToolbar}>
-          <Input
-            allowClear
-            prefix={<SearchOutlined />}
-            placeholder="搜索账号用户名或角色…"
-            value={keyword}
-            onChange={(event) => setKeyword(event.target.value)}
-            className={styles.searchInput}
-          />
+          <div className={styles.toolbarLeft}>
+            <div className={styles.userSummaryStrip}>
+              <span className={styles.summaryChip}>
+                总用户 <MonoText>{stats.total}</MonoText>
+              </span>
+              <span className={`${styles.summaryChip} ${styles.summaryChipPrimary}`}>
+                管理员 <MonoText>{stats.adminCount}</MonoText>
+              </span>
+              <span
+                className={`${styles.summaryChip} ${
+                  stats.disabledCount > 0 ? styles.summaryChipDanger : ''
+                }`}
+              >
+                已停用 <MonoText>{stats.disabledCount}</MonoText>
+              </span>
+            </div>
+            <Input
+              allowClear
+              prefix={<SearchOutlined />}
+              placeholder="搜索用户名或角色…"
+              value={keyword}
+              onChange={(event) => setKeyword(event.target.value)}
+              className={styles.searchInput}
+            />
+          </div>
           <span className={styles.mutedMeta}>
             显示 <MonoText>{filteredUsers.length}</MonoText> /{' '}
             <MonoText>{users.length}</MonoText>
@@ -274,7 +501,7 @@ export function UserManagementSection({
             dataSource={filteredUsers}
             loading={loading}
             pagination={false}
-            scroll={{ x: 720 }}
+            scroll={{ x: 920 }}
             locale={{
               emptyText: <EmptyState title="未找到匹配的平台账号" />,
             }}

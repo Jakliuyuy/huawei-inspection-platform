@@ -753,7 +753,7 @@ export function SystemConfigSection({
     {
       title: '内置巡检系统与周期',
       key: 'system',
-      width: 225,
+      width: 205,
       render: (_, record) => {
         const badge = resolveSystemPeriodBadge(record)
         const badgeClass = [
@@ -786,7 +786,7 @@ export function SystemConfigSection({
     {
       title: '目录识别别名',
       key: 'aliases',
-      width: 148,
+      width: 132,
       render: (_, record) => {
         const aliases = record.dir_aliases.length > 0 ? record.dir_aliases : [record.key]
         const visible = aliases.slice(0, 3)
@@ -810,7 +810,7 @@ export function SystemConfigSection({
     {
       title: 'Word 模板状态与体积',
       key: 'template',
-      width: 195,
+      width: 176,
       render: (_, record) => (
         <div className={styles.templateCell}>
           <MonoText ellipsis title={record.template}>
@@ -834,7 +834,7 @@ export function SystemConfigSection({
     {
       title: '纳管设备',
       key: 'hosts',
-      width: 118,
+      width: 116,
       render: (_, record) =>
         record.unconfigured_hosts ? (
           <span className={styles.cyanDynamicPill}>
@@ -1011,6 +1011,7 @@ export function SystemConfigSection({
             dataSource={filteredSystems}
             loading={loading}
             pagination={false}
+            tableLayout="fixed"
             scroll={{ x: 960 }}
             locale={{
               emptyText: (

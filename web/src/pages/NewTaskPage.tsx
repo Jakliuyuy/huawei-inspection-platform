@@ -185,75 +185,71 @@ function WizardHeader({
     <section className={styles.heroShell} aria-label="巡检向导进度与双引擎切换">
       <div className={styles.heroTop}>
         <div className={styles.heroCopy}>
-          <span
-            className={`${styles.heroEyebrow} ${!isBuiltin ? styles.heroEyebrowCyan : ''}`}
-          >
-            {isBuiltin ? (
-              <>
-                <ClusterOutlined /> TELECOM SMART DISPATCH · 10 CORE SYSTEMS
-              </>
-            ) : (
-              <>
-                <SafetyCertificateOutlined /> MANIFEST-LOCKED STRICT ENGINE
-              </>
-            )}
-          </span>
-          <h1 className={styles.heroTitle}>新建巡检向导</h1>
+          <div className={styles.heroTitleRow}>
+            <h1 className={styles.heroTitle}>新建巡检向导</h1>
+            <span
+              className={`${styles.heroEyebrowInline} ${!isBuiltin ? styles.heroEyebrowInlineCyan : ''}`}
+            >
+              {isBuiltin ? (
+                <>
+                  <ClusterOutlined /> 10 CORE SYSTEMS
+                </>
+              ) : (
+                <>
+                  <SafetyCertificateOutlined /> MANIFEST-LOCKED
+                </>
+              )}
+            </span>
+          </div>
           <p className={styles.heroSubtitle}>
             {isBuiltin
-              ? '导入 SecureCRT 采集压缩包或完整日志目录，自动识别 10 大内置网元系统、交叉预检实到与缺失主机，按需勾选并一键产出标准 Word 报告。'
-              : '基于已发布的动态巡检系统锁定版本与 .vbs 执行清单，逐设备、逐 CLI 命令严格核验完整性后生成零偏差巡检报告。'}
+              ? '导入 SecureCRT 压缩包或日志目录，智能匹配 10 大系统并生成标准 Word 报告。'
+              : '基于已发布动态巡检系统锁定版本与 .vbs 清单，逐设备严格校验后生成零偏差报告。'}
           </p>
         </div>
 
         <div className={styles.engineSwitcher} role="tablist" aria-label="巡检引擎模式切换">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={isBuiltin}
-            disabled={engineSwitchDisabled}
-            className={`${styles.engineCard} ${isBuiltin ? styles.engineCardActiveCobalt : ''}`}
-            onClick={() => onWorkflowChange('builtin')}
-          >
-            <span className={`${styles.engineIcon} ${isBuiltin ? styles.engineIconCobalt : ''}`}>
-              <ClusterOutlined />
-            </span>
-            <span className={styles.engineBody}>
-              <span className={styles.engineTitleRow}>
-                <span className={styles.engineName}>内置系统智能巡检</span>
-                <span
-                  className={`${styles.engineBadge} ${isBuiltin ? styles.engineBadgeCobalt : ''}`}
-                >
-                  10 系统
-                </span>
+          <Tooltip title="ZIP / 目录智能归类 · 容错按需编排">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={isBuiltin}
+              disabled={engineSwitchDisabled}
+              className={`${styles.engineCard} ${isBuiltin ? styles.engineCardActiveCobalt : ''}`}
+              onClick={() => onWorkflowChange('builtin')}
+            >
+              <span className={`${styles.engineIcon} ${isBuiltin ? styles.engineIconCobalt : ''}`}>
+                <ClusterOutlined />
               </span>
-              <span className={styles.engineDesc}>ZIP / 目录智能归类 · 容错按需编排</span>
-            </span>
-          </button>
+              <span className={styles.engineName}>内置系统智能巡检</span>
+              <span
+                className={`${styles.engineBadge} ${isBuiltin ? styles.engineBadgeCobalt : ''}`}
+              >
+                10 系统
+              </span>
+            </button>
+          </Tooltip>
 
-          <button
-            type="button"
-            role="tab"
-            aria-selected={!isBuiltin}
-            disabled={engineSwitchDisabled}
-            className={`${styles.engineCard} ${!isBuiltin ? styles.engineCardActiveCyan : ''}`}
-            onClick={() => onWorkflowChange('verified')}
-          >
-            <span className={`${styles.engineIcon} ${!isBuiltin ? styles.engineIconCyan : ''}`}>
-              <SafetyCertificateOutlined />
-            </span>
-            <span className={styles.engineBody}>
-              <span className={styles.engineTitleRow}>
-                <span className={styles.engineName}>动态系统严格批次</span>
-                <span
-                  className={`${styles.engineBadge} ${!isBuiltin ? styles.engineBadgeCyan : ''}`}
-                >
-                  {availableCount} 已发布
-                </span>
+          <Tooltip title="模板驱动锁版本 · 清单级阻断校验">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={!isBuiltin}
+              disabled={engineSwitchDisabled}
+              className={`${styles.engineCard} ${!isBuiltin ? styles.engineCardActiveCyan : ''}`}
+              onClick={() => onWorkflowChange('verified')}
+            >
+              <span className={`${styles.engineIcon} ${!isBuiltin ? styles.engineIconCyan : ''}`}>
+                <SafetyCertificateOutlined />
               </span>
-              <span className={styles.engineDesc}>模板驱动锁版本 · 清单级阻断校验</span>
-            </span>
-          </button>
+              <span className={styles.engineName}>动态系统严格批次</span>
+              <span
+                className={`${styles.engineBadge} ${!isBuiltin ? styles.engineBadgeCyan : ''}`}
+              >
+                {availableCount} 已发布
+              </span>
+            </button>
+          </Tooltip>
         </div>
       </div>
 
@@ -433,10 +429,10 @@ function BuiltinUploadStep({
   const expectedTotal = progress?.total && progress.total > 0 ? progress.total : totalBytes
   const percent = stage === 'analyzing' ? 100 : (progress?.percent ?? 0)
 
-  const quotaBoxClass = [
-    styles.quotaBox,
-    isWarnLimit ? styles.quotaBoxWarn : '',
-    isOverLimit ? styles.quotaBoxError : '',
+  const quotaBarClass = [
+    styles.quotaBarCompact,
+    isWarnLimit ? styles.quotaBarWarn : '',
+    isOverLimit ? styles.quotaBarError : '',
   ]
     .filter(Boolean)
     .join(' ')
@@ -459,234 +455,169 @@ function BuiltinUploadStep({
     .join(' ')
 
   return (
-    <div className={styles.workbenchGrid}>
-      <div className={styles.mainCol}>
-        <section className={styles.surfacePanel}>
-          <div className={styles.panelHeader}>
-            <div className={styles.panelTitleGroup}>
-              <h2 className={styles.panelTitle}>
-                <CloudUploadOutlined /> 交互式采集包导入舱
-              </h2>
-              <p className={styles.panelSubtitle}>
-                支持单次或分次增量拖入文件，平台将自动去重并按顶层目录归档预检
-              </p>
-            </div>
-            {files.length > 0 && (
-              <Tag color="processing" variant="filled">
-                已暂存 {files.length} 项 · 可继续追加
-              </Tag>
-            )}
-          </div>
-
-          <div className={styles.modeSwitchGrid} role="radiogroup" aria-label="文件导入方式">
-            <button
-              type="button"
-              role="radio"
-              aria-checked={mode === 'zip'}
-              disabled={busy}
-              className={`${styles.modeCard} ${mode === 'zip' ? styles.modeCardActive : ''}`}
-              onClick={() => onModeChange('zip')}
-            >
-              <span className={`${styles.modeIcon} ${mode === 'zip' ? styles.modeIconActive : ''}`}>
-                <FileZipOutlined />
-              </span>
-              <span className={styles.modeCopy}>
-                <span className={styles.modeTitle}>ZIP 压缩包 / 多日志文件</span>
-                <span className={styles.modeHint}>支持 .zip 整包或多个散落 .log 混合投递</span>
-              </span>
-            </button>
-
-            <button
-              type="button"
-              role="radio"
-              aria-checked={mode === 'folder'}
-              disabled={busy}
-              className={`${styles.modeCard} ${mode === 'folder' ? styles.modeCardActive : ''}`}
-              onClick={() => onModeChange('folder')}
-            >
-              <span
-                className={`${styles.modeIcon} ${mode === 'folder' ? styles.modeIconActive : ''}`}
-              >
-                <FolderOpenOutlined />
-              </span>
-              <span className={styles.modeCopy}>
-                <span className={styles.modeTitle}>完整日志目录（保留层级）</span>
-                <span className={styles.modeHint}>直接选取日期总目录，自动递归保留系统子目录</span>
-              </span>
-            </button>
-          </div>
-
-          <input
-            ref={filesRef}
-            type="file"
-            multiple
-            accept=".zip,.log,application/zip,application/x-zip-compressed"
-            onChange={handleInputChange}
-            className={styles.hiddenInput}
+    <section className={styles.surfacePanel} aria-label="交互式采集包导入舱">
+      <div className={styles.panelHeader}>
+        <div className={styles.panelTitleGroup}>
+          <h2 className={styles.panelTitle}>
+            <CloudUploadOutlined /> 交互式采集包导入舱
+          </h2>
+          <p className={styles.panelSubtitle}>
+            支持单次或分次增量拖入文件，平台将自动去重并按顶层目录归档预检
+          </p>
+        </div>
+        <div className={styles.panelHeaderRight}>
+          <Segmented
+            value={mode}
+            disabled={busy}
+            aria-label="文件导入方式"
+            onChange={(val) => onModeChange(val as UploadMode)}
+            options={[
+              { label: 'ZIP 压缩包 / 多日志', value: 'zip', icon: <FileZipOutlined /> },
+              { label: '完整日志目录', value: 'folder', icon: <FolderOpenOutlined /> },
+            ]}
           />
-          <input
-            ref={folderRef}
-            type="file"
-            multiple
-            onChange={handleInputChange}
-            className={styles.hiddenInput}
-            {...({ webkitdirectory: 'true', directory: 'true' } as Record<string, string>)}
-          />
-
-          {busy ? (
-            <div
-              className={`${styles.telemetryPod} ${
-                stage === 'analyzing' ? styles.telemetryPodAnalyzing : ''
-              }`}
-              role="status"
-              aria-live="polite"
-            >
-              <div className={styles.telemetryTopRow}>
-                {stage === 'analyzing' ? (
-                  <LiveIndicator active label="拓扑预匹配脉冲运行中" />
-                ) : (
-                  <Tag color="processing" variant="filled">
-                    正在高速传输 {files.length} 个采集文件
-                  </Tag>
-                )}
-                <span
-                  className={`${styles.telemetryReadout} ${
-                    stage === 'analyzing' ? styles.telemetryPercentCyan : styles.telemetryPercent
-                  }`}
-                >
-                  {stage === 'analyzing'
-                    ? `${formatBytes(expectedTotal)} / ${formatBytes(expectedTotal)} (100%)`
-                    : `${formatBytes(loadedBytes)} / ${formatBytes(expectedTotal)} (${percent}%)`}
-                </span>
-              </div>
-
-              <Progress
-                percent={percent}
-                status="active"
-                showInfo={false}
-                strokeColor={
-                  stage === 'analyzing' ? 'var(--app-accent-cyan)' : 'var(--app-primary)'
-                }
-              />
-
-              <div className={styles.telemetryFooter}>
-                <div>
-                  <div className={styles.telemetryStatusCopy}>
-                    {stage === 'analyzing'
-                      ? '已上传完毕，服务端正在解压与预匹配设备拓扑…'
-                      : '正在通过流式通道上传采集包至暂存沙箱…'}
-                  </div>
-                  <div className={styles.telemetrySubCopy}>
-                    {stage === 'analyzing'
-                      ? '正在扫描各系统目录、提取 CLI 提示符与管理 IP 交叉核对实到及缺失主机'
-                      : '上传达 100% 后将自动进入服务端解压与 10 大系统完整度扫描阶段'}
-                  </div>
-                </div>
-                <Button size="small" onClick={onAbortUpload}>
-                  取消上传
-                </Button>
-              </div>
-            </div>
-          ) : (
-            <button
-              type="button"
-              className={`${styles.dropzoneWell} ${dragging ? styles.dropzoneWellActive : ''}`}
-              onClick={() => activeInputRef.current?.click()}
-              onDragEnter={(e) => {
-                e.preventDefault()
-                setDragging(true)
-              }}
-              onDragOver={(e) => {
-                e.preventDefault()
-                e.dataTransfer.dropEffect = 'copy'
-              }}
-              onDragLeave={(e) => {
-                if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
-                  setDragging(false)
-                }
-              }}
-              onDrop={(e) => void handleDrop(e)}
-            >
-              <span className={styles.dropzoneOrb}>
-                {mode === 'zip' ? <FileZipOutlined /> : <FolderOpenOutlined />}
-              </span>
-              <span className={styles.dropzoneMainTitle}>
-                {mode === 'zip'
-                  ? '拖拽 ZIP 压缩包或 .log 日志至此，或点击浏览文件'
-                  : '拖拽整个日期日志目录至此，或点击选择文件夹'}
-              </span>
-              <span className={styles.dropzoneSubHint}>
-                {mode === 'zip'
-                  ? '支持将全网采集 ZIP 包与补充单机 .log 文件一并投入，系统将自动解压并归入对应网元目录'
-                  : '浏览器将完整读取所选目录下的全部层级子文件夹（自动突破单批 100 文件读取限制）'}
-              </span>
-              <span className={styles.dropzonePills}>
-                <span className={styles.specBadge}>
-                  格式支持 <span className={styles.specBadgeMono}>.zip / .log</span>
-                </span>
-                <span className={styles.specBadge}>
-                  单次限额 <span className={styles.specBadgeMono}>200 MB</span>
-                </span>
-                <span className={styles.specBadge}>
-                  智能归类{' '}
-                  <span className={styles.specBadgeMono}>
-                    TOC / GPRS / 5GTob月巡检 / NetMgmt1~3 / Config_*
-                  </span>
-                </span>
-              </span>
-            </button>
-          )}
-        </section>
+        </div>
       </div>
 
-      <div className={styles.sideCol}>
-        <section className={styles.surfacePanel} aria-label="待传文件清单舱">
-          <div className={styles.panelHeader}>
-            <div className={styles.panelTitleGroup}>
-              <h2 className={styles.panelTitle}>待传文件清单</h2>
-              <p className={styles.panelSubtitle}>按顶层目录聚合预览与容量阈值监控</p>
-            </div>
-            {files.length > 0 && (
-              <Button
-                type="text"
-                size="small"
-                danger
-                icon={<ClearOutlined />}
-                disabled={busy}
-                onClick={handleClearAll}
-              >
-                清空全部
-              </Button>
+      <input
+        ref={filesRef}
+        type="file"
+        multiple
+        accept=".zip,.log,application/zip,application/x-zip-compressed"
+        onChange={handleInputChange}
+        className={styles.hiddenInput}
+      />
+      <input
+        ref={folderRef}
+        type="file"
+        multiple
+        onChange={handleInputChange}
+        className={styles.hiddenInput}
+        {...({ webkitdirectory: 'true', directory: 'true' } as Record<string, string>)}
+      />
+
+      {busy ? (
+        <div
+          className={`${styles.telemetryPod} ${
+            stage === 'analyzing' ? styles.telemetryPodAnalyzing : ''
+          }`}
+          role="status"
+          aria-live="polite"
+        >
+          <div className={styles.telemetryTopRow}>
+            {stage === 'analyzing' ? (
+              <LiveIndicator active label="拓扑预匹配脉冲运行中" />
+            ) : (
+              <Tag color="processing" variant="filled">
+                正在高速传输 {files.length} 个采集文件
+              </Tag>
             )}
+            <span
+              className={`${styles.telemetryReadout} ${
+                stage === 'analyzing' ? styles.telemetryPercentCyan : styles.telemetryPercent
+              }`}
+            >
+              {stage === 'analyzing'
+                ? `${formatBytes(expectedTotal)} / ${formatBytes(expectedTotal)} (100%)`
+                : `${formatBytes(loadedBytes)} / ${formatBytes(expectedTotal)} (${percent}%)`}
+            </span>
           </div>
 
-          <div className={quotaBoxClass}>
-            <div className={styles.quotaHeader}>
-              <span className={styles.quotaCount}>共 {files.length} 个待传文件</span>
-              <span className={quotaBytesClass}>
-                {formatBytes(totalBytes)} / {formatBytes(MAX_UPLOAD_BYTES, 0)}
-              </span>
-            </div>
-            <div className={styles.quotaTrack} aria-hidden="true">
-              <div className={quotaFillClass} style={{ width: `${quotaRatio}%` }} />
-            </div>
-            <span
-              className={
-                isOverLimit
-                  ? `${styles.quotaHint} ${styles.quotaHintError}`
-                  : isWarnLimit
-                    ? `${styles.quotaHint} ${styles.quotaHintWarn}`
-                    : styles.quotaHint
-              }
-            >
-              {isOverLimit
-                ? '已超出单次 200 MB 上传上限，请移除部分文件或拆分为多次任务'
-                : isWarnLimit
-                  ? '容量已超 160 MB 预警线，接近单次 200 MB 限额'
-                  : files.length === 0
-                    ? '单次上传容量上限 200 MB'
-                    : '容量处于健康区间，可直接上传扫描'}
+          <Progress
+            percent={percent}
+            size="small"
+            status="active"
+            showInfo={false}
+            strokeColor={
+              stage === 'analyzing' ? 'var(--app-accent-cyan)' : 'var(--app-primary)'
+            }
+          />
+
+          <div className={styles.telemetryFooter}>
+            <span className={styles.telemetryStatusCopy}>
+              {stage === 'analyzing'
+                ? '已上传完毕，服务端正在解压并交叉核对 10 大系统实到与缺失主机…'
+                : '正在通过流式通道上传采集包至暂存沙箱，完成后自动扫描设备拓扑'}
             </span>
+            <Button size="small" onClick={onAbortUpload}>
+              取消上传
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <button
+          type="button"
+          className={`${styles.dropzoneWell} ${dragging ? styles.dropzoneWellActive : ''}`}
+          onClick={() => activeInputRef.current?.click()}
+          onDragEnter={(e) => {
+            e.preventDefault()
+            setDragging(true)
+          }}
+          onDragOver={(e) => {
+            e.preventDefault()
+            e.dataTransfer.dropEffect = 'copy'
+          }}
+          onDragLeave={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+              setDragging(false)
+            }
+          }}
+          onDrop={(e) => void handleDrop(e)}
+        >
+          <span className={styles.dropzoneOrb}>
+            {mode === 'zip' ? <FileZipOutlined /> : <FolderOpenOutlined />}
+          </span>
+          <span className={styles.dropzoneCopy}>
+            <span className={styles.dropzoneMainTitle}>
+              {mode === 'zip'
+                ? '拖拽 ZIP 压缩包或 .log 日志至此'
+                : '拖拽整个日期日志目录至此'}
+            </span>
+            <span className={styles.dropzoneSubHint}>
+              {mode === 'zip'
+                ? '支持 .zip / .log 混合拖入，单次上限 200 MB，自动按网元归类'
+                : '自动递归保留完整目录层级（突破单批 100 文件限制），单次上限 200 MB'}
+            </span>
+          </span>
+          <span className={styles.dropzoneActionPill}>
+            {mode === 'zip' ? '点击浏览文件' : '点击选择文件夹'}
+          </span>
+        </button>
+      )}
+
+      {files.length > 0 && (
+        <>
+          <div className={quotaBarClass}>
+            <div className={styles.quotaBarLeft}>
+              <span className={styles.quotaCount}>共 {files.length} 个待传文件</span>
+              <div className={styles.quotaTrackInline} aria-hidden="true">
+                <div className={quotaFillClass} style={{ width: `${quotaRatio}%` }} />
+              </div>
+              <span className={quotaBytesClass}>
+                {formatBytes(totalBytes)} / {formatBytes(MAX_UPLOAD_BYTES, 0)} (
+                {Math.round(quotaRatio)}%)
+              </span>
+              {isWarnLimit && (
+                <Tag color="warning" variant="filled">
+                  接近 200 MB 上限
+                </Tag>
+              )}
+              {isOverLimit && (
+                <Tag color="error" variant="filled">
+                  超出上限
+                </Tag>
+              )}
+            </div>
+            <Button
+              type="text"
+              size="small"
+              danger
+              icon={<ClearOutlined />}
+              disabled={busy}
+              onClick={handleClearAll}
+            >
+              清空全部
+            </Button>
           </div>
 
           {isOverLimit && (
@@ -698,114 +629,111 @@ function BuiltinUploadStep({
             />
           )}
 
-          {groups.length === 0 ? (
-            <EmptyState
-              title="尚未添加采集文件"
-              description="在上方导入舱拖入或选择 ZIP 采集包、散落日志或整个日志目录"
-            />
-          ) : (
-            <div className={styles.groupList}>
-              {groups.map((group) => {
-                const isCollapsed = collapsedGroups.has(group.groupKey)
-                const showAll = expandedLargeGroups.has(group.groupKey)
-                const visibleEntries = showAll
-                  ? group.files
-                  : group.files.slice(0, GROUP_PREVIEW_LIMIT)
-                const hiddenCount = group.files.length - visibleEntries.length
+          <div className={styles.groupList}>
+            {groups.map((group) => {
+              const isCollapsed = collapsedGroups.has(group.groupKey)
+              const showAll = expandedLargeGroups.has(group.groupKey)
+              const visibleEntries = showAll
+                ? group.files
+                : group.files.slice(0, GROUP_PREVIEW_LIMIT)
+              const hiddenCount = group.files.length - visibleEntries.length
 
-                return (
-                  <div key={group.groupKey} className={styles.dirGroup}>
-                    <div className={styles.dirGroupHeader}>
-                      <button
-                        type="button"
-                        className={styles.dirToggleBtn}
-                        onClick={() => toggleGroupCollapse(group.groupKey)}
-                        aria-expanded={!isCollapsed}
-                      >
-                        <span className={styles.dirCaret}>
-                          {isCollapsed ? <CaretRightOutlined /> : <CaretDownOutlined />}
-                        </span>
-                        <span className={styles.dirFolderIcon}>
-                          {group.isRoot ? <FileTextOutlined /> : <FolderOpenOutlined />}
-                        </span>
-                        <span className={styles.dirName} title={group.label}>
-                          {group.label}
-                        </span>
-                      </button>
-
-                      <span className={styles.dirMeta}>
-                        <span className={styles.dirMetaText}>
-                          {group.fileCount} 项 · {formatBytes(group.totalBytes)}
-                        </span>
-                        <Tooltip title={`移除「${group.label}」整组文件`}>
-                          <Button
-                            type="text"
-                            size="small"
-                            danger
-                            disabled={busy}
-                            icon={<DeleteOutlined />}
-                            aria-label={`移除目录组 ${group.label}`}
-                            onClick={() => onRemoveGroup(group)}
-                          />
-                        </Tooltip>
+              return (
+                <div key={group.groupKey} className={styles.dirGroup}>
+                  <div className={styles.dirGroupHeader}>
+                    <button
+                      type="button"
+                      className={styles.dirToggleBtn}
+                      onClick={() => toggleGroupCollapse(group.groupKey)}
+                      aria-expanded={!isCollapsed}
+                    >
+                      <span className={styles.dirCaret}>
+                        {isCollapsed ? <CaretRightOutlined /> : <CaretDownOutlined />}
                       </span>
-                    </div>
+                      <span className={styles.dirFolderIcon}>
+                        {group.isRoot ? <FileTextOutlined /> : <FolderOpenOutlined />}
+                      </span>
+                      <span className={styles.dirName} title={group.label}>
+                        {group.label}
+                      </span>
+                    </button>
 
-                    {!isCollapsed && (
-                      <div className={styles.dirFilesBody}>
-                        {visibleEntries.map((entry) => (
-                          <div key={entry.key} className={styles.fileRow}>
-                            <div className={styles.filePathWrap}>
-                              <MonoText ellipsis title={entry.relativePath}>
-                                {entry.subPath}
-                              </MonoText>
-                            </div>
-                            <span className={styles.fileRowRight}>
-                              <span className={styles.fileSize}>
-                                {formatBytes(entry.file.size)}
-                              </span>
-                              <Button
-                                type="text"
-                                size="small"
-                                disabled={busy}
-                                icon={<DeleteOutlined />}
-                                aria-label={`移除文件 ${entry.relativePath}`}
-                                onClick={() => onRemoveFile(entry.key)}
-                              />
-                            </span>
-                          </div>
-                        ))}
-                        {hiddenCount > 0 && (
-                          <button
-                            type="button"
-                            className={styles.moreFilesBtn}
-                            onClick={() => expandAllInGroup(group.groupKey)}
-                          >
-                            展开该组剩余 {hiddenCount} 个文件…
-                          </button>
-                        )}
-                      </div>
-                    )}
+                    <span className={styles.dirMeta}>
+                      <span className={styles.dirMetaText}>
+                        {group.fileCount} 项 · {formatBytes(group.totalBytes)}
+                      </span>
+                      <Tooltip title={`移除「${group.label}」整组文件`}>
+                        <Button
+                          type="text"
+                          size="small"
+                          danger
+                          disabled={busy}
+                          icon={<DeleteOutlined />}
+                          aria-label={`移除目录组 ${group.label}`}
+                          onClick={() => onRemoveGroup(group)}
+                        />
+                      </Tooltip>
+                    </span>
                   </div>
-                )
-              })}
-            </div>
-          )}
 
-          <Button
-            type="primary"
-            size="large"
-            block
-            icon={<RocketOutlined />}
-            loading={busy}
-            disabled={files.length === 0 || isOverLimit || busy}
-            onClick={onStartUpload}
-          >
-            上传并智能扫描设备
-          </Button>
-        </section>
-      </div>
-    </div>
+                  {!isCollapsed && (
+                    <div className={styles.dirFilesBody}>
+                      {visibleEntries.map((entry) => (
+                        <div key={entry.key} className={styles.fileRow}>
+                          <div className={styles.filePathWrap}>
+                            <MonoText ellipsis title={entry.relativePath}>
+                              {entry.subPath}
+                            </MonoText>
+                          </div>
+                          <span className={styles.fileRowRight}>
+                            <span className={styles.fileSize}>
+                              {formatBytes(entry.file.size)}
+                            </span>
+                            <Button
+                              type="text"
+                              size="small"
+                              disabled={busy}
+                              icon={<DeleteOutlined />}
+                              aria-label={`移除文件 ${entry.relativePath}`}
+                              onClick={() => onRemoveFile(entry.key)}
+                            />
+                          </span>
+                        </div>
+                      ))}
+                      {hiddenCount > 0 && (
+                        <button
+                          type="button"
+                          className={styles.moreFilesBtn}
+                          onClick={() => expandAllInGroup(group.groupKey)}
+                        >
+                          展开该组剩余 {hiddenCount} 个文件…
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )
+            })}
+          </div>
+
+          <div className={styles.cardFooterActions}>
+            <span className={styles.footerHintText}>
+              支持继续拖入追加文件或按目录分组移除，确认后扫描设备完整度
+            </span>
+            <Button
+              type="primary"
+              size="large"
+              icon={<RocketOutlined />}
+              loading={busy}
+              disabled={isOverLimit || busy}
+              onClick={onStartUpload}
+            >
+              上传并智能扫描设备
+            </Button>
+          </div>
+        </>
+      )}
+    </section>
   )
 }
 
@@ -1705,215 +1633,215 @@ function VerifiedBatchWorkbench({
     batch?.validation.status ?? (batch?.status === 'validated' ? 'validated' : batch?.status)
 
   return (
-    <div className={styles.workbenchGrid}>
-      <div className={styles.mainCol}>
-        {!systemsLoading && availableSystems.length === 0 && (
-          <section className={styles.surfacePanel}>
-            <EmptyState
-              icon={<SafetyCertificateOutlined />}
-              title="当前尚无已发布上线的动态巡检系统"
-              description={
-                isAdmin
-                  ? '动态巡检严格批次需要先在「动态巡检工坊」导入 DOCX 模板、构建 .vbs 脚本并通过试运行验证后发布上线；日常 10 大网元巡检可直接使用内置系统引擎。'
-                  : '请联系平台管理员在「动态巡检工坊」发布系统版本后再使用严格批次校验，或切换至「内置系统智能巡检（10 系统）」。'
-              }
-              action={
-                <div className={styles.toolbarRight}>
-                  {isAdmin && (
-                    <Button
-                      type="primary"
-                      icon={<SettingOutlined />}
-                      onClick={onNavigateAdminSystems}
-                    >
-                      前往动态巡检工坊导入模板
-                    </Button>
-                  )}
-                  <Button onClick={onSwitchToBuiltin}>切换至内置系统智能巡检</Button>
-                </div>
-              }
-            />
-          </section>
-        )}
-
-        <section className={styles.surfacePanel} aria-label="动态系统严格批次校验舱">
-          <div className={styles.panelHeader}>
-            <div className={styles.panelTitleGroup}>
-              <h2 className={styles.panelTitle}>
-                <SafetyCertificateOutlined /> 动态巡检采集批次严格校验
-              </h2>
-              <p className={styles.panelSubtitle}>
-                核验 SHA-256 脚本摘要、设备管理 IP、CLI 命令执行状态及输出报错，零容忍阻断缺漏
-              </p>
-            </div>
-            {isAdmin && availableSystems.length > 0 && (
+    <div className={styles.workbenchStack}>
+      {!systemsLoading && availableSystems.length === 0 && (
+        <div className={styles.emptyWorkshopAlert} role="region" aria-label="动态巡检工坊引导">
+          <div className={styles.emptyWorkshopText}>
+            <span className={styles.emptyWorkshopTitle}>
+              <SafetyCertificateOutlined /> 当前尚无已发布上线的动态巡检系统
+            </span>
+            <span className={styles.emptyWorkshopDesc}>
+              {isAdmin
+                ? '需先在「动态巡检工坊」导入模板、构建 .vbs 并试运行验证发布；日常 10 大系统可直接使用内置引擎。'
+                : '请联系管理员在「动态巡检工坊」发布系统版本，或切换至「内置系统智能巡检（10 系统）」。'}
+            </span>
+          </div>
+          <div className={styles.toolbarRight}>
+            {isAdmin && (
               <Button
+                type="primary"
                 size="small"
-                type="link"
                 icon={<SettingOutlined />}
                 onClick={onNavigateAdminSystems}
               >
-                管理动态系统版本
+                前往动态巡检工坊
               </Button>
             )}
+            <Button size="small" onClick={onSwitchToBuiltin}>
+              切换至内置系统
+            </Button>
           </div>
+        </div>
+      )}
 
-          <div className={styles.systemSelectBox}>
-            <div className={styles.fieldLabelRow}>
-              <span className={styles.fieldLabel}>目标已发布动态系统（可选）</span>
-              <span className={styles.fieldSubHint}>
-                带 inspection-manifest.tsv 的 ZIP 可自动识别锁定版本
-              </span>
-            </div>
-            <Select
-              className={styles.fullWidthControl}
-              allowClear
-              loading={systemsLoading}
-              disabled={batchUploading || batchSubmitting}
-              placeholder="单 LOG 上传时指定已发布系统版本；上传含清单 ZIP 时可留空自动识别"
-              value={versionId}
-              onChange={(val) => onVersionIdChange(val ?? null)}
-              options={availableSystems.map((item) => {
-                const updatedPart = item.updated_at
-                  ? ` · 更新于 ${formatTime(item.updated_at)}`
-                  : ' · 已发布锁定版'
-                return {
-                  value: item.version_id,
-                  label: `${item.display_name} (${item.system_key}) · v${item.version}${updatedPart}`,
-                }
-              })}
-            />
-
-            {selectedSystem && (
-              <div className={styles.selectedSysBanner}>
-                <span>
-                  当前指定系统：<strong>{selectedSystem.display_name}</strong>（
-                  <MonoText>{selectedSystem.system_key}</MonoText>）
-                </span>
-                <span>
-                  <Tag color="cyan" variant="filled">
-                    锁定版本 v{selectedSystem.version}
-                  </Tag>
-                  <span className={styles.fieldSubHint}>
-                    {selectedSystem.updated_at
-                      ? `发布更新 ${formatRelativeTime(selectedSystem.updated_at)}`
-                      : '状态：已发布激活'}
-                  </span>
-                </span>
-              </div>
-            )}
+      <section className={styles.surfacePanel} aria-label="动态系统严格批次校验舱">
+        <div className={styles.panelHeader}>
+          <div className={styles.panelTitleGroup}>
+            <h2 className={styles.panelTitle}>
+              <SafetyCertificateOutlined /> 动态巡检采集批次严格校验
+            </h2>
+            <p className={styles.panelSubtitle}>
+              核验 SHA-256 脚本摘要、设备管理 IP、CLI 命令执行状态及输出报错，零容忍阻断缺漏
+            </p>
           </div>
+          {isAdmin && availableSystems.length > 0 && (
+            <Button
+              size="small"
+              type="link"
+              icon={<SettingOutlined />}
+              onClick={onNavigateAdminSystems}
+            >
+              管理动态系统版本
+            </Button>
+          )}
+        </div>
 
-          <input
-            ref={batchInputRef}
-            type="file"
-            multiple
-            accept=".zip,.log,.tsv"
-            onChange={handleBatchInputChange}
-            className={styles.hiddenInput}
+        <div className={styles.systemSelectBox}>
+          <div className={styles.fieldLabelRow}>
+            <span className={styles.fieldLabel}>目标已发布动态系统（可选）</span>
+            <span className={styles.fieldSubHint}>
+              带 inspection-manifest.tsv 的 ZIP 可自动识别锁定版本
+            </span>
+          </div>
+          <Select
+            className={styles.fullWidthControl}
+            allowClear
+            loading={systemsLoading}
+            disabled={batchUploading || batchSubmitting}
+            placeholder="单 LOG 上传时指定已发布系统版本；上传含清单 ZIP 时可留空自动识别"
+            value={versionId}
+            onChange={(val) => onVersionIdChange(val ?? null)}
+            options={availableSystems.map((item) => {
+              const updatedPart = item.updated_at
+                ? ` · 更新于 ${formatTime(item.updated_at)}`
+                : ' · 已发布锁定版'
+              return {
+                value: item.version_id,
+                label: `${item.display_name} (${item.system_key}) · v${item.version}${updatedPart}`,
+              }
+            })}
           />
 
-          <button
-            type="button"
-            disabled={batchUploading || batchSubmitting}
-            className={`${styles.dropzoneWell} ${styles.dropzoneWellCyan} ${
-              dragging ? styles.dropzoneWellCyanActive : ''
-            }`}
-            onClick={() => batchInputRef.current?.click()}
-            onDragEnter={(e) => {
-              e.preventDefault()
-              setDragging(true)
-            }}
-            onDragOver={(e) => {
-              e.preventDefault()
-              e.dataTransfer.dropEffect = 'copy'
-            }}
-            onDragLeave={(e) => {
-              if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
-                setDragging(false)
-              }
-            }}
-            onDrop={(e) => void handleBatchDrop(e)}
-          >
-            <span className={`${styles.dropzoneOrb} ${styles.dropzoneOrbCyan}`}>
-              <VbsScriptIcon size={28} />
-            </span>
-            <span className={styles.dropzoneMainTitle}>
-              拖入 SecureCRT 严格采集 ZIP、LOG 或 inspection-manifest.tsv
-            </span>
-            <span className={styles.dropzoneSubHint}>
-              由平台生成的锁定版 .vbs 脚本在执行完毕后会自动产出设备日志与 TSV 执行摘要清单
-            </span>
-            <span className={styles.dropzonePills}>
-              <span className={styles.specBadge}>
-                清单契约 <span className={styles.specBadgeMono}>inspection-manifest.tsv</span>
+          {selectedSystem && (
+            <div className={styles.selectedSysBanner}>
+              <span>
+                当前指定系统：<strong>{selectedSystem.display_name}</strong>（
+                <MonoText>{selectedSystem.system_key}</MonoText>）
               </span>
-              <span className={styles.specBadge}>
-                摘要锁死 <span className={styles.specBadgeMono}>SHA-256 × IP × CLI</span>
-              </span>
-              <span className={styles.specBadge}>
-                容量上限 <span className={styles.specBadgeMono}>200 MB</span>
-              </span>
-            </span>
-          </button>
-
-          {stagedFiles.length > 0 && (
-            <div className={styles.dirGroup}>
-              <div className={styles.dirGroupHeader}>
-                <span className={styles.quotaCount}>
-                  已选 {stagedFiles.length} 个待校验文件 ·{' '}
-                  <MonoText>{formatBytes(stagedBytes)}</MonoText>
+              <span>
+                <Tag color="cyan" variant="filled">
+                  锁定版本 v{selectedSystem.version}
+                </Tag>
+                <span className={styles.fieldSubHint}>
+                  {selectedSystem.updated_at
+                    ? `发布更新 ${formatRelativeTime(selectedSystem.updated_at)}`
+                    : '状态：已发布激活'}
                 </span>
-                <Button
-                  type="text"
-                  size="small"
-                  danger
-                  disabled={batchUploading}
-                  icon={<ClearOutlined />}
-                  onClick={onClearStagedFiles}
-                >
-                  清空
-                </Button>
-              </div>
-              <div className={styles.dirFilesBody}>
-                {stagedFiles.map((file) => {
-                  const key = getFileKey(file)
-                  return (
-                    <div key={key} className={styles.fileRow}>
-                      <div className={styles.filePathWrap}>
-                        <MonoText ellipsis title={file.name}>
-                          {file.name}
-                        </MonoText>
-                      </div>
-                      <span className={styles.fileRowRight}>
-                        <span className={styles.fileSize}>{formatBytes(file.size)}</span>
-                        <Button
-                          type="text"
-                          size="small"
-                          disabled={batchUploading}
-                          icon={<DeleteOutlined />}
-                          aria-label={`移除文件 ${file.name}`}
-                          onClick={() => onRemoveStagedFile(key)}
-                        />
-                      </span>
-                    </div>
-                  )
-                })}
-              </div>
+              </span>
             </div>
           )}
+        </div>
 
-          {isOverLimit && (
-            <Alert
-              type="error"
-              showIcon
-              title="待校验文件总体积超出 200 MB 上限"
-              description="请精简文件后再执行严格校验。"
-            />
-          )}
+        <input
+          ref={batchInputRef}
+          type="file"
+          multiple
+          accept=".zip,.log,.tsv"
+          onChange={handleBatchInputChange}
+          className={styles.hiddenInput}
+        />
 
+        <button
+          type="button"
+          disabled={batchUploading || batchSubmitting}
+          className={`${styles.dropzoneWell} ${styles.dropzoneWellCyan} ${
+            dragging ? styles.dropzoneWellCyanActive : ''
+          }`}
+          onClick={() => batchInputRef.current?.click()}
+          onDragEnter={(e) => {
+            e.preventDefault()
+            setDragging(true)
+          }}
+          onDragOver={(e) => {
+            e.preventDefault()
+            e.dataTransfer.dropEffect = 'copy'
+          }}
+          onDragLeave={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+              setDragging(false)
+            }
+          }}
+          onDrop={(e) => void handleBatchDrop(e)}
+        >
+          <span className={`${styles.dropzoneOrb} ${styles.dropzoneOrbCyan}`}>
+            <VbsScriptIcon size={22} />
+          </span>
+          <span className={styles.dropzoneCopy}>
+            <span className={styles.dropzoneMainTitle}>
+              拖入严格采集 ZIP、LOG 或 inspection-manifest.tsv
+            </span>
+            <span className={styles.dropzoneSubHint}>
+              支持锁定版 .vbs 输出日志与 TSV 执行摘要清单，SHA-256 × IP × CLI 校验，上限 200 MB
+            </span>
+          </span>
+          <span className={`${styles.dropzoneActionPill} ${styles.dropzoneActionPillCyan}`}>
+            点击选择文件
+          </span>
+        </button>
+
+        {stagedFiles.length > 0 && (
+          <div className={styles.stagedFilesBox}>
+            <div className={styles.dirGroupHeader}>
+              <span className={styles.quotaCount}>
+                已选 {stagedFiles.length} 个待校验文件 ·{' '}
+                <MonoText>{formatBytes(stagedBytes)}</MonoText>
+              </span>
+              <Button
+                type="text"
+                size="small"
+                danger
+                disabled={batchUploading}
+                icon={<ClearOutlined />}
+                onClick={onClearStagedFiles}
+              >
+                清空
+              </Button>
+            </div>
+            <div className={styles.stagedFilesScroll}>
+              {stagedFiles.map((file) => {
+                const key = getFileKey(file)
+                return (
+                  <div key={key} className={styles.fileRow}>
+                    <div className={styles.filePathWrap}>
+                      <MonoText ellipsis title={file.name}>
+                        {file.name}
+                      </MonoText>
+                    </div>
+                    <span className={styles.fileRowRight}>
+                      <span className={styles.fileSize}>{formatBytes(file.size)}</span>
+                      <Button
+                        type="text"
+                        size="small"
+                        disabled={batchUploading}
+                        icon={<DeleteOutlined />}
+                        aria-label={`移除文件 ${file.name}`}
+                        onClick={() => onRemoveStagedFile(key)}
+                      />
+                    </span>
+                  </div>
+                )
+              })}
+            </div>
+          </div>
+        )}
+
+        {isOverLimit && (
+          <Alert
+            type="error"
+            showIcon
+            title="待校验文件总体积超出 200 MB 上限"
+            description="请精简文件后再执行严格校验。"
+          />
+        )}
+
+        <div className={styles.cardFooterActions}>
+          <span className={styles.footerHintText}>
+            {stagedFiles.length > 0
+              ? `已暂存 ${stagedFiles.length} 个待校验文件 (${formatBytes(stagedBytes)})`
+              : '上传后将自动校验脚本摘要、设备数及 CLI 命令完整度'}
+          </span>
           <Button
             type="primary"
-            size="large"
             loading={batchUploading}
             disabled={stagedFiles.length === 0 || isOverLimit || batchSubmitting}
             icon={<SafetyCertificateOutlined />}
@@ -1921,147 +1849,133 @@ function VerifiedBatchWorkbench({
           >
             上传并执行严格批次校验
           </Button>
+        </div>
 
-          {batch && (
-            <div
-              className={`${styles.diagnosticPanel} ${
-                batch.status === 'validated'
-                  ? styles.diagnosticPanelValid
-                  : styles.diagnosticPanelInvalid
-              }`}
-              role="region"
-              aria-label="逐设备命令完整度诊断面板"
-            >
-              <div className={styles.diagnosticHeader}>
-                <div className={styles.diagnosticMetaGroup}>
-                  <StatusTag status={validationStatusLabel || batch.status} />
-                  {batch.system_key && (
-                    <Tag color="cyan" variant="filled">
-                      {batch.system_key} {batch.version !== null ? `v${batch.version}` : ''}
-                    </Tag>
-                  )}
-                  <span className={styles.fieldSubHint}>
-                    批次 <MonoText>{batch.id}</MonoText>
-                  </span>
-                </div>
+        {batch && (
+          <div
+            className={`${styles.diagnosticPanel} ${
+              batch.status === 'validated'
+                ? styles.diagnosticPanelValid
+                : styles.diagnosticPanelInvalid
+            }`}
+            role="region"
+            aria-label="逐设备命令完整度诊断面板"
+          >
+            <div className={styles.diagnosticHeader}>
+              <div className={styles.diagnosticMetaGroup}>
+                <StatusTag status={validationStatusLabel || batch.status} />
+                {batch.system_key && (
+                  <Tag color="cyan" variant="filled">
+                    {batch.system_key} {batch.version !== null ? `v${batch.version}` : ''}
+                  </Tag>
+                )}
                 <span className={styles.fieldSubHint}>
-                  校验时间 <MonoText>{formatTime(batch.updated_at)}</MonoText>
+                  批次 <MonoText>{batch.id}</MonoText>
                 </span>
               </div>
+              <span className={styles.fieldSubHint}>
+                校验时间 <MonoText>{formatTime(batch.updated_at)}</MonoText>
+              </span>
+            </div>
 
-              {batchIssues.length > 0 && (
-                <ul className={styles.issueList}>
-                  {batchIssues.map((issue, idx) => (
-                    <li key={`${idx}-${issue}`} className={styles.issueItem}>
-                      <span className={styles.issueIndex}>
-                        [{String(idx + 1).padStart(2, '0')}]
-                      </span>
-                      <span>{issue}</span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-
-              {batchDevices.length > 0 && (
-                <div className={styles.deviceDiagList}>
-                  <div className={styles.fieldLabelRow}>
-                    <span className={styles.fieldLabel}>
-                      逐设备命令完整度诊断（{completeDevCount} / {batchDevices.length} 台完整）
+            {batchIssues.length > 0 && (
+              <ul className={styles.issueList}>
+                {batchIssues.map((issue, idx) => (
+                  <li key={`${idx}-${issue}`} className={styles.issueItem}>
+                    <span className={styles.issueIndex}>
+                      [{String(idx + 1).padStart(2, '0')}]
                     </span>
-                  </div>
+                    <span>{issue}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
 
-                  {batchDevices.map((dev) => {
-                    const devName = dev.device_name || dev.name
-                    const expectedCmds = dev.expected_commands
-                    const actualCmds = dev.actual_commands
-                    const ratio =
-                      expectedCmds > 0
-                        ? Math.min(100, Math.round((actualCmds / expectedCmds) * 100))
-                        : dev.complete
-                          ? 100
-                          : 0
-                    const isDevOk = dev.complete && actualCmds >= expectedCmds
-
-                    return (
-                      <div
-                        key={devName}
-                        className={`${styles.deviceDiagRow} ${
-                          !isDevOk ? styles.deviceDiagRowError : ''
-                        }`}
-                      >
-                        <div>
-                          <MonoText ellipsis title={devName}>
-                            {devName}
-                          </MonoText>
-                        </div>
-
-                        <div className={styles.deviceCmdMeter}>
-                          <span className={styles.deviceCmdCount}>
-                            已核验命令 <strong>{actualCmds}</strong> / {expectedCmds} 条
-                          </span>
-                          <Progress
-                            percent={ratio}
-                            size={['100%', 5]}
-                            showInfo={false}
-                            strokeColor={
-                              isDevOk ? 'var(--app-success)' : 'var(--app-error)'
-                            }
-                          />
-                        </div>
-
-                        <div>
-                          {isDevOk ? (
-                            <Tag color="success" variant="filled">
-                              命令完整
-                            </Tag>
-                          ) : (
-                            <Tag color="error" variant="filled">
-                              存在缺漏
-                            </Tag>
-                          )}
-                        </div>
-                      </div>
-                    )
-                  })}
+            {batchDevices.length > 0 && (
+              <div className={styles.deviceDiagList}>
+                <div className={styles.fieldLabelRow}>
+                  <span className={styles.fieldLabel}>
+                    逐设备命令完整度诊断（{completeDevCount} / {batchDevices.length} 台完整）
+                  </span>
                 </div>
-              )}
-            </div>
-          )}
-        </section>
-      </div>
 
-      <div className={styles.sideCol}>
-        <section className={styles.surfacePanel} aria-label="已锁定批次编排舱">
-          <div className={styles.panelHeader}>
-            <div className={styles.panelTitleGroup}>
-              <h2 className={styles.panelTitle}>已锁定批次编排舱</h2>
-              <p className={styles.panelSubtitle}>支持合并多个已验证动态系统批次统一出表</p>
-            </div>
+                {batchDevices.map((dev) => {
+                  const devName = dev.device_name || dev.name
+                  const expectedCmds = dev.expected_commands
+                  const actualCmds = dev.actual_commands
+                  const ratio =
+                    expectedCmds > 0
+                      ? Math.min(100, Math.round((actualCmds / expectedCmds) * 100))
+                      : dev.complete
+                        ? 100
+                        : 0
+                  const isDevOk = dev.complete && actualCmds >= expectedCmds
+
+                  return (
+                    <div
+                      key={devName}
+                      className={`${styles.deviceDiagRow} ${
+                        !isDevOk ? styles.deviceDiagRowError : ''
+                      }`}
+                    >
+                      <div>
+                        <MonoText ellipsis title={devName}>
+                          {devName}
+                        </MonoText>
+                      </div>
+
+                      <div className={styles.deviceCmdMeter}>
+                        <span className={styles.deviceCmdCount}>
+                          已核验命令 <strong>{actualCmds}</strong> / {expectedCmds} 条
+                        </span>
+                        <Progress
+                          percent={ratio}
+                          size={['100%', 5]}
+                          showInfo={false}
+                          strokeColor={
+                            isDevOk ? 'var(--app-success)' : 'var(--app-error)'
+                          }
+                        />
+                      </div>
+
+                      <div>
+                        {isDevOk ? (
+                          <Tag color="success" variant="filled">
+                            命令完整
+                          </Tag>
+                        ) : (
+                          <Tag color="error" variant="filled">
+                            存在缺漏
+                          </Tag>
+                        )}
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            )}
           </div>
+        )}
 
-          <div className={styles.statPairGrid}>
-            <div className={styles.miniStatBox}>
-              <span className={styles.miniStatLabel}>已入列系统批次</span>
-              <span className={styles.miniStatValue}>
-                {validatedBatches.length}
-                <span className={styles.miniStatUnit}>个</span>
+        <div className={styles.lockedSection} role="region" aria-label="已锁定批次编排舱">
+          <div className={styles.lockedHeaderBar}>
+            <div className={styles.lockedHeaderLeft}>
+              <h3 className={styles.lockedSectionTitle}>已锁定批次编排</h3>
+              <span className={styles.lockedStatPill}>
+                已入列 <span className={styles.lockedStatNum}>{validatedBatches.length}</span> 个批次
+              </span>
+              <span className={styles.lockedStatPill}>
+                锁定网元 <span className={styles.lockedStatNum}>{totalValidatedDevices}</span> 台
               </span>
             </div>
-            <div className={styles.miniStatBox}>
-              <span className={styles.miniStatLabel}>锁定网元总数</span>
-              <span className={styles.miniStatValue}>
-                {totalValidatedDevices}
-                <span className={styles.miniStatUnit}>台</span>
+            {validatedBatches.length === 0 && (
+              <span className={styles.fieldSubHint}>
+                校验通过后自动入列（缺设备、缺命令或摘要不符将阻断）
               </span>
-            </div>
+            )}
           </div>
 
-          {validatedBatches.length === 0 ? (
-            <EmptyState
-              title="等待严格批次校验通过"
-              description="缺设备、缺命令、超时、CLI 错误或脚本 SHA-256 摘要不符均会阻断入列"
-            />
-          ) : (
+          {validatedBatches.length > 0 && (
             <div className={styles.lockedQueueList}>
               {validatedBatches.map((item) => {
                 const sysMeta = systemMap.get(item.system_key)
@@ -2069,7 +1983,7 @@ function VerifiedBatchWorkbench({
                 return (
                   <div key={item.id} className={styles.lockedBatchCard}>
                     <div className={styles.lockedBatchLeft}>
-                      <VbsScriptIcon size={24} />
+                      <VbsScriptIcon size={22} />
                       <div className={styles.lockedBatchInfo}>
                         <span className={styles.lockedBatchTitle}>
                           <span>{sysMeta?.display_name || item.system_key}</span>
@@ -2100,54 +2014,53 @@ function VerifiedBatchWorkbench({
             </div>
           )}
 
-          <div className={styles.fieldBlock}>
-            <div className={styles.fieldLabelRow}>
+          <div className={styles.lockedFooterBar}>
+            <div className={styles.lockedDateGroup}>
               <span className={styles.fieldLabel}>报告归档日期</span>
+              <DatePicker
+                className={styles.datePickerCompact}
+                value={batchDate}
+                onChange={(val) => val && onBatchDateChange(val)}
+                allowClear={false}
+                format="YYYY-MM-DD"
+                suffixIcon={<CalendarOutlined />}
+                disabledDate={(d) => d.isAfter(dayjs(), 'day')}
+              />
+              <div className={styles.datePills}>
+                <button
+                  type="button"
+                  className={`${styles.datePill} ${
+                    batchDate.isSame(yesterday, 'day') ? styles.datePillActive : ''
+                  }`}
+                  onClick={() => onBatchDateChange(yesterday)}
+                >
+                  昨天 ({yesterday.format('MM-DD')})
+                </button>
+                <button
+                  type="button"
+                  className={`${styles.datePill} ${
+                    batchDate.isSame(today, 'day') ? styles.datePillActive : ''
+                  }`}
+                  onClick={() => onBatchDateChange(today)}
+                >
+                  今天
+                </button>
+              </div>
             </div>
-            <DatePicker
-              className={styles.fullWidthControl}
-              value={batchDate}
-              onChange={(val) => val && onBatchDateChange(val)}
-              allowClear={false}
-              format="YYYY-MM-DD"
-              suffixIcon={<CalendarOutlined />}
-              disabledDate={(d) => d.isAfter(dayjs(), 'day')}
-            />
-            <div className={styles.datePills}>
-              <button
-                type="button"
-                className={`${styles.datePill} ${
-                  batchDate.isSame(yesterday, 'day') ? styles.datePillActive : ''
-                }`}
-                onClick={() => onBatchDateChange(yesterday)}
-              >
-                昨天 ({yesterday.format('MM-DD')})
-              </button>
-              <button
-                type="button"
-                className={`${styles.datePill} ${
-                  batchDate.isSame(today, 'day') ? styles.datePillActive : ''
-                }`}
-                onClick={() => onBatchDateChange(today)}
-              >
-                今天
-              </button>
-            </div>
-          </div>
 
-          <Button
-            type="primary"
-            size="large"
-            block
-            icon={<RocketOutlined />}
-            loading={batchSubmitting}
-            disabled={validatedBatches.length === 0 || batchUploading}
-            onClick={onSubmitBatch}
-          >
-            开始生成版本锁定报告
-          </Button>
-        </section>
-      </div>
+            <Button
+              type="primary"
+              size="large"
+              icon={<RocketOutlined />}
+              loading={batchSubmitting}
+              disabled={validatedBatches.length === 0 || batchUploading}
+              onClick={onSubmitBatch}
+            >
+              开始生成版本锁定报告
+            </Button>
+          </div>
+        </div>
+      </section>
     </div>
   )
 }

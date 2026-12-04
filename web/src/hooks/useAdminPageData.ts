@@ -6,6 +6,7 @@ import { type AdminTabKey } from '../lib/job'
 import type {
   Announcement,
   AuditPage,
+  EmailSettingsResponse,
   Job,
   JobPage,
   JobStats,
@@ -32,6 +33,7 @@ export type LoadAuditsParams = {
 
 export function useAdminPageData(activeTab: AdminTabKey) {
   const [systemConfigs, setSystemConfigs] = useState<SystemConfigsResponse | null>(null)
+  const [emailSettings, setEmailSettings] = useState<EmailSettingsResponse | null>(null)
   const [users, setUsers] = useState<User[]>([])
   const [jobs, setJobs] = useState<Job[]>([])
   const [jobPage, setJobPage] = useState(1)
@@ -78,10 +80,14 @@ export function useAdminPageData(activeTab: AdminTabKey) {
   const loadConfigsSection = async () => {
     markLoading('configs', true)
     try {
-      const data = await request<SystemConfigsResponse>('/admin/system-configs')
-      setSystemConfigs(data)
+      const [configsData, emailData] = await Promise.all([
+        request<SystemConfigsResponse>('/admin/system-configs'),
+        request<EmailSettingsResponse>('/admin/email-settings'),
+      ])
+      setSystemConfigs(configsData)
+      setEmailSettings(emailData)
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '加载内置系统配置失败')
+      message.error(error instanceof Error ? error.message : '加载内置系统与邮件配置失败')
     } finally {
       markLoading('configs', false)
     }
@@ -291,6 +297,7 @@ export function useAdminPageData(activeTab: AdminTabKey) {
 
   return {
     systemConfigs,
+    emailSettings,
     users,
     jobs,
     jobPage,

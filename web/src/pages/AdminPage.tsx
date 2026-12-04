@@ -38,7 +38,13 @@ const TAB_META: Record<
   audits: { label: '安全审计检索', icon: <SafetyCertificateOutlined /> },
 }
 
-export function AdminPage({ localMode }: { localMode: boolean }) {
+export function AdminPage({
+  localMode,
+  currentUser,
+}: {
+  localMode: boolean
+  currentUser: User | null
+}) {
   const [params, setParams] = useSearchParams()
   const activeTab = parseAdminTab(params.toString(), localMode)
 
@@ -60,6 +66,7 @@ export function AdminPage({ localMode }: { localMode: boolean }) {
 
   const {
     systemConfigs,
+    emailSettings,
     users,
     jobs,
     jobPage,
@@ -114,6 +121,52 @@ export function AdminPage({ localMode }: { localMode: boolean }) {
       await refreshReports()
     } catch (error) {
       message.error(error instanceof Error ? error.message : '删除报告失败')
+    }
+  }
+
+  const toggleUserRole = async (target: User, nextIsAdmin: boolean) => {
+    try {
+      await request<{ ok: boolean }>(`/admin/users/${target.id}/role`, {
+        method: 'PUT',
+        body: JSON.stringify({ is_admin: nextIsAdmin }),
+      })
+      message.success(
+        nextIsAdmin
+          ? `已将账号 ${target.username} 设为平台管理员`
+          : `已将账号 ${target.username} 降为普通操作员`,
+      )
+      await loadUsersSection()
+    } catch (error) {
+      message.error(error instanceof Error ? error.message : '变更用户角色失败')
+    }
+  }
+
+  const toggleUserStatus = async (target: User, nextIsActive: boolean) => {
+    try {
+      await request<{ ok: boolean }>(`/admin/users/${target.id}/status`, {
+        method: 'PUT',
+        body: JSON.stringify({ is_active: nextIsActive }),
+      })
+      message.success(
+        nextIsActive
+          ? `已恢复启用账号 ${target.username}`
+          : `已停用账号 ${target.username} 并强制注销其在线会话`,
+      )
+      await loadUsersSection()
+    } catch (error) {
+      message.error(error instanceof Error ? error.message : '变更账号状态失败')
+    }
+  }
+
+  const deleteUser = async (target: User) => {
+    try {
+      await request<{ ok: boolean }>(`/admin/users/${target.id}`, {
+        method: 'DELETE',
+      })
+      message.success(`已永久删除账号 ${target.username}`)
+      await loadUsersSection()
+    } catch (error) {
+      message.error(error instanceof Error ? error.message : '删除用户失败')
     }
   }
 
@@ -210,6 +263,7 @@ export function AdminPage({ localMode }: { localMode: boolean }) {
         {activeTab === 'configs' && (
           <SystemConfigSection
             data={systemConfigs}
+            emailSettings={emailSettings}
             loading={loading.configs}
             onRefresh={loadConfigsSection}
           />
@@ -248,10 +302,14 @@ export function AdminPage({ localMode }: { localMode: boolean }) {
         {activeTab === 'users' && !localMode && (
           <UserManagementSection
             users={users}
+            currentUser={currentUser}
             loading={loading.users}
             announcement={announcement}
             onOpenCreateUser={() => setCreateUserOpen(true)}
             onOpenResetPassword={(user) => setPasswordModal({ open: true, user })}
+            onToggleRole={toggleUserRole}
+            onToggleStatus={toggleUserStatus}
+            onDeleteUser={deleteUser}
             onAnnouncementSaved={(content) => {
               setAnnouncement(content)
               message.success('系统置顶公告已发布更新')

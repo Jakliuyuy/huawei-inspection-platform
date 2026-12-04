@@ -1,35 +1,692 @@
 import {
+  ApiOutlined,
   CheckCircleOutlined,
   ClusterOutlined,
+  DownOutlined,
+  EditOutlined,
   HddOutlined,
+  LockOutlined,
   MailOutlined,
   RadarChartOutlined,
   ReloadOutlined,
+  SafetyCertificateOutlined,
+  SaveOutlined,
   SearchOutlined,
+  SendOutlined,
+  UndoOutlined,
+  UpOutlined,
 } from '@ant-design/icons'
-import { Button, Input, Segmented, Table, Tag, Tooltip } from 'antd'
+import {
+  App as AntApp,
+  Button,
+  Form,
+  Input,
+  InputNumber,
+  Modal,
+  Popconfirm,
+  Segmented,
+  Select,
+  Table,
+  Tag,
+  Tooltip,
+} from 'antd'
 import type { ColumnsType } from 'antd/es/table'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 
 import { WordDocIcon } from '../brand/BrandGraphics'
 import { BentoStatCard, CopyTextButton, EmptyState, MonoText, PageSkeleton } from '../common'
+import { request } from '../../lib/api'
+import { formatTime } from '../../lib/format'
 import { resolveSystemPeriodBadge } from '../../lib/job'
-import type { SystemConfigItem, SystemConfigsResponse } from '../../lib/types'
+import type {
+  EmailSettingsResponse,
+  SystemConfigItem,
+  SystemConfigsResponse,
+} from '../../lib/types'
 import styles from './admin.module.css'
 
 type ConfigScopeFilter = 'all' | 'daily' | 'monthly' | 'dynamic'
 
+type SmtpFormValues = {
+  host: string
+  port: number
+  username: string
+  from_name: string
+  password?: string
+}
+
+const MAX_RECIPIENTS = 20
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
+
+function isValidEmail(value: string): boolean {
+  return EMAIL_PATTERN.test(value.trim())
+}
+
+function normalizeRecipientList(values: string[]): string[] {
+  const seen = new Set<string>()
+  const result: string[] = []
+  for (const raw of values) {
+    const cleaned = raw.trim()
+    if (!cleaned) continue
+    const key = cleaned.toLowerCase()
+    if (seen.has(key)) continue
+    seen.add(key)
+    result.push(cleaned)
+  }
+  return result
+}
+
+function renderSourceTag(settings: EmailSettingsResponse | null) {
+  if (!settings || settings.source === 'unconfigured' || !settings.configured) {
+    return (
+      <Tag variant="filled" color="warning">
+        未配置发件箱
+      </Tag>
+    )
+  }
+  if (settings.source === 'database') {
+    return (
+      <Tag variant="filled" color="success">
+        后台配置生效
+      </Tag>
+    )
+  }
+  return (
+    <Tag variant="filled" color="blue">
+      环境变量生效
+    </Tag>
+  )
+}
+
+function SmtpSettingsCard({
+  emailSettings,
+  loading,
+  onRefresh,
+}: {
+  emailSettings: EmailSettingsResponse | null
+  loading: boolean
+  onRefresh: () => void | Promise<void>
+}) {
+  const { message } = AntApp.useApp()
+  const [form] = Form.useForm<SmtpFormValues>()
+  const [expanded, setExpanded] = useState(true)
+  const [saving, setSaving] = useState(false)
+  const [resetting, setResetting] = useState(false)
+
+  const [testModalOpen, setTestModalOpen] = useState(false)
+  const [testRecipient, setTestRecipient] = useState('')
+  const [testing, setTesting] = useState(false)
+  const [testFeedback, setTestFeedback] = useState<{
+    ok: boolean
+    text: string
+  } | null>(null)
+
+  useEffect(() => {
+    if (!emailSettings) return
+    form.setFieldsValue({
+      host: emailSettings.host || '',
+      port: emailSettings.port || 465,
+      username: emailSettings.username || '',
+      from_name: emailSettings.from_name || '',
+      password: '',
+    })
+  }, [emailSettings, form])
+
+  const handleSave = async (values: SmtpFormValues) => {
+    setSaving(true)
+    try {
+      await request<EmailSettingsResponse>('/admin/email-settings', {
+        method: 'PUT',
+        body: JSON.stringify({
+          host: values.host.trim(),
+          port: Number(values.port) || 465,
+          username: values.username.trim(),
+          from_name: (values.from_name ?? '').trim(),
+          password: values.password ?? '',
+        }),
+      })
+      form.setFieldValue('password', '')
+      message.success('SMTP 发件配置已保存并立即生效')
+      await onRefresh()
+    } catch (error) {
+      message.error(error instanceof Error ? error.message : '保存 SMTP 配置失败')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const handleResetToEnv = async () => {
+    setResetting(true)
+    try {
+      await request<EmailSettingsResponse>('/admin/email-settings', {
+        method: 'PUT',
+        body: JSON.stringify({ reset_to_env: true }),
+      })
+      form.setFieldValue('password', '')
+      message.success('已恢复环境变量默认 SMTP 配置')
+      await onRefresh()
+    } catch (error) {
+      message.error(error instanceof Error ? error.message : '恢复默认 SMTP 配置失败')
+    } finally {
+      setResetting(false)
+    }
+  }
+
+  const openTestModal = () => {
+    setTestFeedback(null)
+    setTestModalOpen(true)
+  }
+
+  const handleRunTest = async () => {
+    const recipient = testRecipient.trim()
+    if (recipient && !isValidEmail(recipient)) {
+      setTestFeedback({ ok: false, text: '测试收件邮箱格式不正确，请检查后重试' })
+      return
+    }
+
+    const currentValues = form.getFieldsValue()
+    const payload: Record<string, unknown> = {}
+    if (currentValues.host?.trim()) payload.host = currentValues.host.trim()
+    if (currentValues.port) payload.port = Number(currentValues.port)
+    if (currentValues.username?.trim()) payload.username = currentValues.username.trim()
+    if (currentValues.from_name !== undefined) payload.from_name = currentValues.from_name.trim()
+    if (currentValues.password) payload.password = currentValues.password
+    if (recipient) payload.test_recipient = recipient
+
+    setTesting(true)
+    setTestFeedback(null)
+    try {
+      const result = await request<{ ok: boolean; message?: string }>(
+        '/admin/email-settings/test',
+        {
+          method: 'POST',
+          body: JSON.stringify(payload),
+        },
+      )
+      const tip =
+        result.message ||
+        (recipient ? `测试邮件已投递至 ${recipient}` : 'SMTP SSL 登录认证测试通过')
+      setTestFeedback({ ok: true, text: tip })
+      message.success(tip)
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : 'SMTP 连通测试失败'
+      setTestFeedback({ ok: false, text: detail })
+      message.error(detail)
+    } finally {
+      setTesting(false)
+    }
+  }
+
+  const previewHost = form.getFieldValue('host') || emailSettings?.host || '未填写'
+  const previewPort = form.getFieldValue('port') || emailSettings?.port || 465
+  const previewUser = form.getFieldValue('username') || emailSettings?.username || '未填写'
+
+  return (
+    <div className={styles.panelCard}>
+      <div className={styles.cardHeaderBar}>
+        <div className={styles.cardTitleGroup}>
+          <div className={styles.smtpHeaderTitleRow}>
+            <h3 className={styles.cardTitle}>
+              <MailOutlined />
+              SMTP 发件邮箱与授权码配置
+            </h3>
+            {renderSourceTag(emailSettings)}
+            {emailSettings?.has_password && (
+              <Tag variant="filled" color="cyan" icon={<LockOutlined />}>
+                已配置授权码
+              </Tag>
+            )}
+          </div>
+          <span className={styles.cardSubtitle}>
+            {emailSettings?.updated_at ? (
+              <>
+                最近由 <MonoText>{emailSettings.updated_by || '管理员'}</MonoText> 更新于{' '}
+                <MonoText>{formatTime(emailSettings.updated_at)}</MonoText> · 保存后即刻生效，无需重启服务
+              </>
+            ) : (
+              '仅平台管理员可维护发件凭据；保存后即刻生效，普通用户发信时无权查看或修改授权码'
+            )}
+          </span>
+        </div>
+
+        <div className={styles.toolbarRight}>
+          {!expanded && emailSettings?.configured && (
+            <span className={styles.monoMeta}>
+              {emailSettings.host}:{emailSettings.port} · {emailSettings.username}
+            </span>
+          )}
+          <Button
+            size="small"
+            icon={expanded ? <UpOutlined /> : <DownOutlined />}
+            onClick={() => setExpanded((prev) => !prev)}
+          >
+            {expanded ? '收起配置' : '展开配置'}
+          </Button>
+        </div>
+      </div>
+
+      {expanded && (
+        <div className={styles.panelBodyPadded}>
+          <Form<SmtpFormValues>
+            form={form}
+            layout="vertical"
+            disabled={loading && !emailSettings}
+            initialValues={{
+              host: emailSettings?.host ?? '',
+              port: emailSettings?.port ?? 465,
+              username: emailSettings?.username ?? '',
+              from_name: emailSettings?.from_name ?? '华为巡检云平台',
+              password: '',
+            }}
+            onFinish={(values) => void handleSave(values)}
+          >
+            <div className={styles.smtpFormGrid}>
+              <Form.Item
+                name="host"
+                label="SMTP 服务器"
+                rules={[{ required: true, whitespace: true, message: '请输入 SMTP 服务器地址' }]}
+              >
+                <Input placeholder="例如 smtp.163.com 或 smtp.139.com" autoComplete="off" />
+              </Form.Item>
+
+              <Form.Item
+                name="port"
+                label="SSL 端口"
+                rules={[
+                  { required: true, message: '请输入端口' },
+                  {
+                    type: 'number',
+                    min: 1,
+                    max: 65535,
+                    message: '端口须在 1 - 65535 之间',
+                  },
+                ]}
+              >
+                <InputNumber
+                  min={1}
+                  max={65535}
+                  placeholder="465"
+                  className={styles.fullWidthInput}
+                />
+              </Form.Item>
+
+              <Form.Item
+                name="username"
+                label="发件邮箱账号"
+                rules={[
+                  { required: true, whitespace: true, message: '请输入发件邮箱账号' },
+                  {
+                    validator: (_, value: string | undefined) => {
+                      if (!value || !value.trim() || isValidEmail(value)) {
+                        return Promise.resolve()
+                      }
+                      return Promise.reject(new Error('请输入合法的邮箱地址'))
+                    },
+                  },
+                ]}
+              >
+                <Input placeholder="例如 noc_report@163.com" autoComplete="off" />
+              </Form.Item>
+
+              <Form.Item name="from_name" label="发件人显示名称">
+                <Input placeholder="例如 华为巡检云平台" autoComplete="off" />
+              </Form.Item>
+
+              <Form.Item
+                name="password"
+                label="邮箱授权码"
+                className={styles.smtpPasswordField}
+              >
+                <Input.Password
+                  prefix={<LockOutlined />}
+                  autoComplete="new-password"
+                  placeholder={
+                    emailSettings?.has_password
+                      ? '已保存授权码，留空则保持不变'
+                      : '请输入 SMTP 授权码 / 客户端专用密码'
+                  }
+                />
+              </Form.Item>
+            </div>
+
+            <div className={styles.smtpFooterBar}>
+              <span className={styles.mutedMeta}>
+                <SafetyCertificateOutlined /> 授权码仅安全落库且接口永不回显明文；若未修改授权码，留空保存即可。
+              </span>
+              <div className={styles.toolbarRight}>
+                {emailSettings?.source === 'database' && (
+                  <Popconfirm
+                    title="恢复环境变量默认 SMTP 配置？"
+                    description="将清除后台保存的数据库配置，回退至部署环境变量（.env）设置。"
+                    okText="确认恢复"
+                    cancelText="取消"
+                    onConfirm={() => void handleResetToEnv()}
+                  >
+                    <Button icon={<UndoOutlined />} loading={resetting}>
+                      恢复环境变量默认
+                    </Button>
+                  </Popconfirm>
+                )}
+                <Button icon={<ApiOutlined />} onClick={openTestModal}>
+                  测试连通 / 发测试信
+                </Button>
+                <Button
+                  type="primary"
+                  htmlType="submit"
+                  icon={<SaveOutlined />}
+                  loading={saving}
+                >
+                  保存 SMTP 配置
+                </Button>
+              </div>
+            </div>
+          </Form>
+        </div>
+      )}
+
+      <Modal
+        title="SMTP 连通性测试与发信验证"
+        width={480}
+        open={testModalOpen}
+        onCancel={() => {
+          if (!testing) setTestModalOpen(false)
+        }}
+        footer={null}
+        destroyOnHidden
+      >
+        <div className={styles.modalHintBox}>
+          <ApiOutlined />
+          <span>
+            将优先使用当前表单中填写的参数进行 SSL 登录验证（授权码留空时自动沿用已保存的生效授权码）。
+          </span>
+        </div>
+
+        <div className={styles.smtpTestSummary}>
+          <div>
+            <span className={styles.mutedMeta}>目标网关：</span>
+            <MonoText>
+              {previewHost}:{previewPort}
+            </MonoText>
+          </div>
+          <div>
+            <span className={styles.mutedMeta}>发件账号：</span>
+            <MonoText>{previewUser}</MonoText>
+          </div>
+        </div>
+
+        <div className={styles.whitelistFieldBlock}>
+          <label className={styles.fieldLabel} htmlFor="smtp-test-recipient">
+            测试收件邮箱（可选）
+          </label>
+          <Input
+            id="smtp-test-recipient"
+            allowClear
+            prefix={<MailOutlined />}
+            placeholder="留空仅验证 SMTP 登录；填入邮箱将发送一封测试信"
+            value={testRecipient}
+            onChange={(event) => {
+              setTestRecipient(event.target.value)
+              if (testFeedback) setTestFeedback(null)
+            }}
+            onPressEnter={() => void handleRunTest()}
+          />
+        </div>
+
+        {testFeedback && (
+          <div
+            className={`${styles.feedbackBanner} ${
+              testFeedback.ok ? styles.feedbackSuccess : styles.feedbackError
+            }`}
+          >
+            {testFeedback.text}
+          </div>
+        )}
+
+        <div className={styles.modalFooter}>
+          <Button onClick={() => setTestModalOpen(false)} disabled={testing}>
+            关闭
+          </Button>
+          <Button
+            type="primary"
+            icon={<SendOutlined />}
+            loading={testing}
+            onClick={() => void handleRunTest()}
+          >
+            {testRecipient.trim() ? '发送测试邮件' : '仅测试 SMTP 登录'}
+          </Button>
+        </div>
+      </Modal>
+    </div>
+  )
+}
+
+function SystemRecipientsModal({
+  system,
+  onClose,
+  onSaved,
+}: {
+  system: SystemConfigItem | null
+  onClose: () => void
+  onSaved: () => void | Promise<void>
+}) {
+  const { message } = AntApp.useApp()
+  const [draftRecipients, setDraftRecipients] = useState<string[]>(
+    () => system?.recipients ?? [],
+  )
+  const [saving, setSaving] = useState(false)
+  const [resetting, setResetting] = useState(false)
+
+  if (!system) return null
+
+  const defaultRecipients = system.default_recipients ?? []
+  const invalidEmails = draftRecipients.filter((email) => !isValidEmail(email))
+  const overLimit = draftRecipients.length > MAX_RECIPIENTS
+  const hasValidationError = invalidEmails.length > 0 || overLimit
+
+  const handleSelectChange = (values: string[]) => {
+    setDraftRecipients(normalizeRecipientList(values))
+  }
+
+  const handleAppendDefault = (email: string) => {
+    if (draftRecipients.some((item) => item.toLowerCase() === email.toLowerCase())) {
+      return
+    }
+    setDraftRecipients((prev) => [...prev, email])
+  }
+
+  const handleSave = async () => {
+    if (hasValidationError) return
+    setSaving(true)
+    try {
+      await request<{
+        ok: boolean
+        system_key: string
+        recipients: string[]
+        recipients_overridden: boolean
+      }>(`/admin/system-configs/${encodeURIComponent(system.key)}/recipients`, {
+        method: 'PUT',
+        body: JSON.stringify({ recipients: draftRecipients }),
+      })
+      message.success(`已更新「${system.display_name}」邮件白名单`)
+      await onSaved()
+      onClose()
+    } catch (error) {
+      message.error(error instanceof Error ? error.message : '保存白名单失败')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const handleReset = async () => {
+    setResetting(true)
+    try {
+      await request<{
+        ok: boolean
+        system_key: string
+        recipients: string[]
+        recipients_overridden: boolean
+      }>(`/admin/system-configs/${encodeURIComponent(system.key)}/recipients`, {
+        method: 'PUT',
+        body: JSON.stringify({ reset: true }),
+      })
+      message.success(`已恢复「${system.display_name}」默认白名单`)
+      await onSaved()
+      onClose()
+    } catch (error) {
+      message.error(error instanceof Error ? error.message : '恢复默认白名单失败')
+    } finally {
+      setResetting(false)
+    }
+  }
+
+  return (
+    <Modal
+      title={`编辑邮件白名单 · ${system.display_name}`}
+      width={560}
+      open
+      footer={null}
+      onCancel={() => {
+        if (!saving && !resetting) onClose()
+      }}
+      destroyOnHidden
+    >
+      <div className={styles.modalHintBox}>
+        <SafetyCertificateOutlined />
+        <span>
+          仅管理员可维护白名单；普通用户在任务发信时只能从白名单中勾选删减，不可越权添加外部邮箱。
+        </span>
+      </div>
+
+      <div className={styles.whitelistFieldBlock}>
+        <div className={styles.whitelistFieldHeader}>
+          <span className={styles.fieldLabel}>当前生效白名单收件人</span>
+          <span className={overLimit ? styles.whitelistCountError : styles.monoMeta}>
+            {draftRecipients.length} / {MAX_RECIPIENTS} 人
+          </span>
+        </div>
+
+        <Select
+          mode="tags"
+          tokenSeparators={[',', ';', '，', '；', ' ']}
+          value={draftRecipients}
+          onChange={handleSelectChange}
+          placeholder="输入或粘贴邮箱地址（支持逗号、分号、空格分隔），按回车确认"
+          className={styles.fullWidthInput}
+          open={false}
+          suffixIcon={null}
+          status={hasValidationError ? 'error' : undefined}
+        />
+
+        {invalidEmails.length > 0 && (
+          <div className={styles.whitelistError}>
+            以下邮箱格式无效，请移除或修正：{invalidEmails.join('、')}
+          </div>
+        )}
+        {overLimit && (
+          <div className={styles.whitelistError}>
+            单系统白名单最多允许配置 {MAX_RECIPIENTS} 名收件人，当前已超出{' '}
+            {draftRecipients.length - MAX_RECIPIENTS} 名。
+          </div>
+        )}
+        {!hasValidationError && (
+          <span className={styles.mutedMeta}>
+            允许清空列表以临时禁止该系统向任何外部收件人发信；修改保存后立即对全部用户生效。
+          </span>
+        )}
+      </div>
+
+      <div className={styles.whitelistDefaultsBox}>
+        <div className={styles.whitelistFieldHeader}>
+          <span className={styles.mutedMeta}>
+            report.json 默认收件人参考（{defaultRecipients.length} 人）
+          </span>
+          {system.recipients_overridden && (
+            <Tag variant="filled" color="purple">
+              当前已自定义覆写
+            </Tag>
+          )}
+        </div>
+        {defaultRecipients.length > 0 ? (
+          <div className={styles.pillRow}>
+            {defaultRecipients.map((email) => {
+              const alreadyAdded = draftRecipients.some(
+                (item) => item.toLowerCase() === email.toLowerCase(),
+              )
+              return (
+                <Tooltip
+                  key={email}
+                  title={alreadyAdded ? '已在当前白名单中' : '点击追加到当前白名单'}
+                >
+                  <button
+                    type="button"
+                    className={`${styles.defaultEmailBtn} ${
+                      alreadyAdded ? styles.defaultEmailBtnActive : ''
+                    }`}
+                    disabled={alreadyAdded}
+                    onClick={() => handleAppendDefault(email)}
+                  >
+                    {email}
+                  </button>
+                </Tooltip>
+              )
+            })}
+          </div>
+        ) : (
+          <span className={styles.mutedMeta}>report.json 中未预设默认收件人</span>
+        )}
+      </div>
+
+      <div className={styles.whitelistFooter}>
+        <Popconfirm
+          title="恢复 report.json 默认白名单？"
+          description="将移除该系统的自定义覆写记录，恢复为配置文件中的默认收件人列表。"
+          okText="确认恢复"
+          cancelText="取消"
+          disabled={!system.recipients_overridden}
+          onConfirm={() => void handleReset()}
+        >
+          <Button
+            icon={<UndoOutlined />}
+            loading={resetting}
+            disabled={!system.recipients_overridden || saving}
+          >
+            恢复默认白名单
+          </Button>
+        </Popconfirm>
+
+        <div className={styles.toolbarRight}>
+          <Button onClick={onClose} disabled={saving || resetting}>
+            取消
+          </Button>
+          <Button
+            type="primary"
+            icon={<SaveOutlined />}
+            loading={saving}
+            disabled={hasValidationError || resetting}
+            onClick={() => void handleSave()}
+          >
+            保存白名单
+          </Button>
+        </div>
+      </div>
+    </Modal>
+  )
+}
+
 export function SystemConfigSection({
   data,
+  emailSettings,
   loading,
   onRefresh,
 }: {
   data: SystemConfigsResponse | null
+  emailSettings: EmailSettingsResponse | null
   loading: boolean
   onRefresh: () => void | Promise<void>
 }) {
   const [keyword, setKeyword] = useState('')
   const [scope, setScope] = useState<ConfigScopeFilter>('all')
+  const [editingSystem, setEditingSystem] = useState<SystemConfigItem | null>(null)
 
   const systems = useMemo(() => data?.systems ?? [], [data])
 
@@ -38,7 +695,8 @@ export function SystemConfigSection({
     const dynamicCount = systems.filter((item) => item.unconfigured_hosts).length
     const dailyCount = Math.max(0, systems.length - monthlyCount)
     const whitelistCount = systems.filter((item) => item.recipients.length > 0).length
-    return { monthlyCount, dynamicCount, dailyCount, whitelistCount }
+    const overriddenCount = systems.filter((item) => item.recipients_overridden).length
+    return { monthlyCount, dynamicCount, dailyCount, whitelistCount, overriddenCount }
   }, [systems])
 
   const normalizedKeyword = keyword.trim().toLowerCase()
@@ -73,12 +731,13 @@ export function SystemConfigSection({
   const allTemplatesReady = totalSystems > 0 && templatesReady >= totalSystems
   const templatePercent =
     totalSystems > 0 ? Math.round((templatesReady / totalSystems) * 100) : 0
+  const smtpReady = emailSettings ? emailSettings.configured : Boolean(data?.smtp_configured)
 
   const columns: ColumnsType<SystemConfigItem> = [
     {
       title: '内置巡检系统与周期',
       key: 'system',
-      width: 280,
+      width: 270,
       render: (_, record) => {
         const badge = resolveSystemPeriodBadge(record)
         const badgeClass = [
@@ -111,7 +770,7 @@ export function SystemConfigSection({
     {
       title: '目录识别别名',
       key: 'aliases',
-      width: 230,
+      width: 215,
       render: (_, record) => {
         const aliases = record.dir_aliases.length > 0 ? record.dir_aliases : [record.key]
         const visible = aliases.slice(0, 3)
@@ -135,7 +794,7 @@ export function SystemConfigSection({
     {
       title: 'Word 模板状态与体积',
       key: 'template',
-      width: 240,
+      width: 225,
       render: (_, record) => (
         <div className={styles.templateCell}>
           <MonoText ellipsis title={record.template}>
@@ -159,7 +818,7 @@ export function SystemConfigSection({
     {
       title: '纳管设备规模',
       key: 'hosts',
-      width: 155,
+      width: 140,
       render: (_, record) =>
         record.unconfigured_hosts ? (
           <span className={styles.cyanDynamicPill}>
@@ -175,7 +834,16 @@ export function SystemConfigSection({
       key: 'recipients',
       render: (_, record) => {
         if (record.recipients.length === 0) {
-          return <span className={styles.mutedMeta}>未配置白名单</span>
+          return (
+            <div className={styles.pillRow}>
+              <span className={styles.mutedMeta}>未配置白名单</span>
+              {record.recipients_overridden && (
+                <Tag variant="filled" color="purple">
+                  已自定义
+                </Tag>
+              )}
+            </div>
+          )
         }
         const visible = record.recipients.slice(0, 2)
         const extra = record.recipients.length - visible.length
@@ -193,6 +861,11 @@ export function SystemConfigSection({
                 </Tag>
               </Tooltip>
             )}
+            {record.recipients_overridden && (
+              <Tag variant="filled" color="purple">
+                已自定义
+              </Tag>
+            )}
             <CopyTextButton
               text={record.recipients.join(', ')}
               tooltip="复制该系统白名单邮箱"
@@ -201,7 +874,28 @@ export function SystemConfigSection({
         )
       },
     },
+    {
+      title: '操作',
+      key: 'actions',
+      width: 120,
+      render: (_, record) => (
+        <Button
+          type="link"
+          size="small"
+          icon={<EditOutlined />}
+          onClick={() => setEditingSystem(record)}
+        >
+          编辑白名单
+        </Button>
+      ),
+    },
   ]
+
+  const smtpSubtitle = emailSettings?.source === 'database'
+    ? `后台配置生效 · 白名单覆盖 ${summary.whitelistCount} / ${totalSystems}`
+    : emailSettings?.source === 'env'
+      ? `环境变量生效 · 白名单覆盖 ${summary.whitelistCount} / ${totalSystems}`
+      : `白名单已覆盖 ${summary.whitelistCount} / ${totalSystems} 个系统`
 
   return (
     <div className={styles.sectionStack}>
@@ -234,12 +928,18 @@ export function SystemConfigSection({
         />
         <BentoStatCard
           title="SMTP 邮件网关"
-          value={data?.smtp_configured ? '已就绪' : '未配置'}
-          tone={data?.smtp_configured ? 'success' : 'warning'}
+          value={smtpReady ? '已就绪' : '未配置'}
+          tone={smtpReady ? 'success' : 'warning'}
           icon={<MailOutlined />}
-          subtitle={`白名单已覆盖 ${summary.whitelistCount} / ${totalSystems} 个系统`}
+          subtitle={smtpSubtitle}
         />
       </div>
+
+      <SmtpSettingsCard
+        emailSettings={emailSettings}
+        loading={loading}
+        onRefresh={onRefresh}
+      />
 
       <div className={styles.panelCard}>
         <div className={styles.panelToolbar}>
@@ -264,6 +964,11 @@ export function SystemConfigSection({
             />
           </div>
           <div className={styles.toolbarRight}>
+            {summary.overriddenCount > 0 && (
+              <Tag variant="filled" color="purple">
+                已自定义白名单 {summary.overriddenCount} 个
+              </Tag>
+            )}
             <span className={styles.mutedMeta}>
               匹配 <MonoText>{filteredSystems.length}</MonoText> /{' '}
               <MonoText>{systems.length}</MonoText> 个系统
@@ -286,7 +991,7 @@ export function SystemConfigSection({
             dataSource={filteredSystems}
             loading={loading}
             pagination={false}
-            scroll={{ x: 980 }}
+            scroll={{ x: 1080 }}
             locale={{
               emptyText: (
                 <EmptyState
@@ -365,6 +1070,13 @@ export function SystemConfigSection({
           />
         </div>
       </div>
+
+      <SystemRecipientsModal
+        key={editingSystem ? `${editingSystem.key}-${editingSystem.recipients.join(',')}` : 'closed'}
+        system={editingSystem}
+        onClose={() => setEditingSystem(null)}
+        onSaved={onRefresh}
+      />
     </div>
   )
 }

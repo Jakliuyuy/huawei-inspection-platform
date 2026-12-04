@@ -13,7 +13,100 @@ from backend.db import db_session
 from backend.email_service import _build_message, is_valid_email
 
 SMTP_CONFIG_KEY = "smtp_config"
+GLOBAL_CC_CONFIG_KEY = "global_cc_recipients"
 SMTP_TEST_TIMEOUT_SECONDS = 15
+
+
+def _normalize_cc_recipients(raw_items: Any) -> list[str]:
+    if not isinstance(raw_items, list):
+        raise ValueError("抄送人列表必须为数组")
+    cleaned: list[str] = []
+    seen: set[str] = set()
+    for item in raw_items:
+        addr = str(item).strip()
+        if not addr:
+            continue
+        if not is_valid_email(addr):
+            raise ValueError(f"抄送人地址 {addr} 格式不合法")
+        key = addr.lower()
+        if key not in seen:
+            seen.add(key)
+            cleaned.append(addr)
+    if len(cleaned) > MAX_EMAIL_RECIPIENTS:
+        raise ValueError(f"全局抄送人最多配置 {MAX_EMAIL_RECIPIENTS} 人")
+    return cleaned
+
+
+def get_global_cc_settings() -> dict[str, Any]:
+    try:
+        with db_session() as conn:
+            row = conn.execute(
+                "SELECT value, updated_at, updated_by FROM app_settings WHERE key = ?",
+                (GLOBAL_CC_CONFIG_KEY,),
+            ).fetchone()
+    except sqlite3.Error:
+        return {"recipients": [], "updated_at": None, "updated_by": None}
+    if row is None:
+        return {"recipients": [], "updated_at": None, "updated_by": None}
+    try:
+        parsed = json.loads(row["value"])
+    except (TypeError, ValueError):
+        return {"recipients": [], "updated_at": None, "updated_by": None}
+
+    raw_list = parsed.get("recipients") if isinstance(parsed, dict) else parsed
+    if not isinstance(raw_list, list):
+        return {"recipients": [], "updated_at": row["updated_at"], "updated_by": row["updated_by"]}
+
+    cleaned: list[str] = []
+    seen: set[str] = set()
+    for item in raw_list:
+        if not isinstance(item, str):
+            continue
+        addr = item.strip()
+        if not addr or not is_valid_email(addr):
+            continue
+        key = addr.lower()
+        if key not in seen:
+            seen.add(key)
+            cleaned.append(addr)
+    return {
+        "recipients": cleaned,
+        "updated_at": row["updated_at"],
+        "updated_by": row["updated_by"],
+    }
+
+
+def get_global_cc_recipients() -> list[str]:
+    return get_global_cc_settings()["recipients"]
+
+
+def save_global_cc_recipients(recipients: list[Any], updated_by: str) -> dict[str, Any]:
+    cleaned = _normalize_cc_recipients(recipients)
+    now_iso = now_local().isoformat()
+    stored_payload = {"recipients": cleaned}
+    with db_session() as conn:
+        with conn:
+            conn.execute(
+                """
+                INSERT INTO app_settings (key, value, updated_at, updated_by)
+                VALUES (?, ?, ?, ?)
+                ON CONFLICT(key) DO UPDATE SET
+                    value = excluded.value,
+                    updated_at = excluded.updated_at,
+                    updated_by = excluded.updated_by
+                """,
+                (
+                    GLOBAL_CC_CONFIG_KEY,
+                    json.dumps(stored_payload, ensure_ascii=False),
+                    now_iso,
+                    updated_by,
+                ),
+            )
+    return {
+        "recipients": cleaned,
+        "updated_at": now_iso,
+        "updated_by": updated_by,
+    }
 
 
 def _parse_port(port: Any) -> int:
@@ -120,6 +213,7 @@ def get_smtp_settings_summary(
     )
     has_password = bool(effective["password"])
     configured = bool(effective["host"] and effective["username"] and has_password)
+    cc_info = get_global_cc_settings()
     return {
         "host": effective["host"],
         "port": int(effective["port"]),
@@ -130,6 +224,9 @@ def get_smtp_settings_summary(
         "source": effective["source"],
         "updated_at": effective["updated_at"],
         "updated_by": effective["updated_by"],
+        "cc_recipients": cc_info["recipients"],
+        "cc_updated_at": cc_info["updated_at"],
+        "cc_updated_by": cc_info["updated_by"],
     }
 
 
@@ -191,6 +288,7 @@ def save_smtp_settings(
 
     has_password = bool(final_password)
     configured = bool(host_val and username_val and has_password)
+    cc_info = get_global_cc_settings()
     return {
         "host": host_val,
         "port": port_val,
@@ -201,6 +299,9 @@ def save_smtp_settings(
         "source": "database",
         "updated_at": now_iso,
         "updated_by": updated_by,
+        "cc_recipients": cc_info["recipients"],
+        "cc_updated_at": cc_info["updated_at"],
+        "cc_updated_by": cc_info["updated_by"],
     }
 
 

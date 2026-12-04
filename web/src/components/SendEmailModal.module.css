@@ -482,3 +482,41 @@
   color: var(--app-text-3);
   flex-shrink: 0;
 }
+
+.ccNoticeBar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 8px 12px;
+  border-radius: var(--app-radius);
+  border: 1px solid var(--app-accent-cyan-border);
+  background: var(--app-accent-cyan-bg);
+}
+
+.ccNoticeLabel {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--app-text-2);
+}
+
+.ccPillGroup {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.ccReadonlyPill,
+.previewCcTag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--app-accent-cyan-border);
+  background: var(--app-bg-container);
+  color: var(--app-accent-cyan);
+  font-family: var(--app-font-code);
+  font-size: 11.5px;
+  font-weight: 500;
+}

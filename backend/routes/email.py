@@ -33,7 +33,7 @@ from backend.mail import (
     email_group_key,
     suggested_recipients_for_file,
 )
-from backend.mail_settings import get_effective_smtp_config
+from backend.mail_settings import get_effective_smtp_config, get_global_cc_recipients
 from backend.paths import job_report_names, resolve_job_report_path
 from backend.queries import ensure_job_access, get_job
 import json
@@ -49,6 +49,11 @@ def _job_recipients(job, file_name: str) -> list[str]:
     return suggested_recipients_for_file(file_name)
 
 
+def _effective_cc(to_addrs: list[str], global_cc: list[str]) -> list[str]:
+    to_lower = {addr.strip().lower() for addr in to_addrs if addr and addr.strip()}
+    return [addr for addr in global_cc if addr.strip().lower() not in to_lower]
+
+
 @router.get("/jobs/{job_id}/email-suggestions")
 async def api_job_email_suggestions(request: Request, job_id: str) -> JSONResponse:
     user = require_user(request)
@@ -57,7 +62,7 @@ async def api_job_email_suggestions(request: Request, job_id: str) -> JSONRespon
         {"name": name, "recipients": _job_recipients(job, name)}
         for name in job_report_names(job)
     ]
-    return JSONResponse({"suggestions": suggestions})
+    return JSONResponse({"suggestions": suggestions, "cc_recipients": get_global_cc_recipients()})
 
 
 def _group_email_request(job, payload: dict[str, Any]) -> dict[str, dict[str, Any]]:
@@ -113,6 +118,7 @@ async def api_preview_email(request: Request, job_id: str) -> JSONResponse:
         fallback_from_name=SMTP_FROM_NAME,
     )
     smtp_configured = bool(smtp["host"] and smtp["username"] and smtp["password"])
+    global_cc = get_global_cc_recipients()
     report_date = str(job["report_date"] or "").strip() or None
 
     emails: list[dict[str, Any]] = []
@@ -131,6 +137,7 @@ async def api_preview_email(request: Request, job_id: str) -> JSONResponse:
         emails.append(
             {
                 "to_addrs": group["recipients"],
+                "cc_addrs": _effective_cc(group["recipients"], global_cc),
                 "subject": build_email_subject(attached_names, report_date=report_date),
                 "body": build_email_body(attached_names, report_date=report_date),
                 "attachments": attachments,
@@ -145,6 +152,7 @@ async def api_preview_email(request: Request, job_id: str) -> JSONResponse:
             "from_name": smtp["from_name"] or "",
             "from_address": smtp["username"] or "",
             "smtp_configured": smtp_configured,
+            "cc_recipients": global_cc,
             "emails": emails,
             "missing_files": missing_files,
         }
@@ -169,6 +177,8 @@ async def api_send_email(request: Request, job_id: str) -> JSONResponse:
 
     payload = await read_json(request)
     groups = _group_email_request(job, payload)
+    # 抄送人严格仅从管理员后台全局配置读取，强制附带且自动排除已在主送列表中的地址
+    global_cc = get_global_cc_recipients()
 
     report_date = str(job["report_date"] or "").strip() or None
     results: list[dict] = []
@@ -193,6 +203,7 @@ async def api_send_email(request: Request, job_id: str) -> JSONResponse:
             messages.append(
                 {
                     "to_addrs": group["recipients"],
+                    "cc_addrs": _effective_cc(group["recipients"], global_cc),
                     "subject": build_email_subject(attached_names, report_date=report_date),
                     "body": build_email_body(attached_names, report_date=report_date),
                     "attachments": all_attachments,
@@ -219,7 +230,13 @@ async def api_send_email(request: Request, job_id: str) -> JSONResponse:
 
         for message, outcome in zip(messages, outcomes):
             if outcome.get("ok"):
-                results.append({"files": message["names"], "recipients": message["to_addrs"]})
+                results.append(
+                    {
+                        "files": message["names"],
+                        "recipients": message["to_addrs"],
+                        "cc": message["cc_addrs"],
+                    }
+                )
                 continue
             refused = outcome.get("refused") or []
             detail = outcome.get("error") or f"收件人被拒收: {', '.join(refused)}"
@@ -228,7 +245,9 @@ async def api_send_email(request: Request, job_id: str) -> JSONResponse:
     await run_in_threadpool(deliver)
 
     sent_detail = "; ".join(
-        f"{'/'.join(item['files'])} -> {', '.join(item['recipients'])}" for item in results
+        f"{'/'.join(item['files'])} -> {', '.join(item['recipients'])}"
+        + (f"（抄送: {', '.join(item['cc'])}）" if item.get("cc") else "")
+        for item in results
     ) or "无"
     failed_detail = "; ".join(f"{item['name']}: {item['error']}" for item in errors) or "无"
     record_audit(

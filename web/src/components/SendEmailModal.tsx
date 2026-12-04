@@ -57,6 +57,7 @@ export function SendEmailModal({
 }) {
   const { message, notification } = AntApp.useApp()
   const [entries, setEntries] = useState<FileMailEntry[]>([])
+  const [ccRecipients, setCcRecipients] = useState<string[]>([])
   const [selectedRowKeys, setSelectedRowKeys] = useState<string[]>([])
   const [loading, setLoading] = useState(false)
   const [suggestionFailed, setSuggestionFailed] = useState(false)
@@ -95,22 +96,26 @@ export function SendEmailModal({
       setLoading(true)
       setFailedErrorMap({})
       setSuggestionFailed(false)
+      setCcRecipients([])
       setPreviewData(null)
       setPreviewLoading(false)
 
       try {
-        const data = await request<{ suggestions: EmailSuggestion[] }>(
-          `/jobs/${jobId}/email-suggestions`,
-        )
+        const data = await request<{
+          suggestions: EmailSuggestion[]
+          cc_recipients?: string[]
+        }>(`/jobs/${jobId}/email-suggestions`)
         if (cancelled) return
         const built = buildEntries(data.suggestions || [])
         setEntries(built)
+        setCcRecipients(dedupeAddresses(data.cc_recipients || []))
         setSelectedRowKeys(built.filter((e) => e.allowed.length > 0).map((e) => e.key))
       } catch (err) {
         if (cancelled) return
         if (!isUnauthorized(err)) {
           const built = buildEntries([])
           setEntries(built)
+          setCcRecipients([])
           setSelectedRowKeys([])
           setSuggestionFailed(true)
         }
@@ -530,6 +535,16 @@ export function SendEmailModal({
                   SMTP 未配置（仅预览）
                 </Tag>
               )}
+              {previewData.cc_recipients && previewData.cc_recipients.length > 0 && (
+                <>
+                  <span className={styles.summaryDivider}>·</span>
+                  <span>
+                    固定抄送{' '}
+                    <span className={styles.summaryNum}>{previewData.cc_recipients.length}</span>{' '}
+                    人
+                  </span>
+                </>
+              )}
             </div>
 
             <div className={styles.summaryActions}>
@@ -588,6 +603,19 @@ export function SendEmailModal({
                       ))}
                     </div>
                   </div>
+
+                  {item.cc_addrs && item.cc_addrs.length > 0 && (
+                    <div className={styles.previewMetaRow}>
+                      <span className={styles.previewFieldLabel}>抄送人</span>
+                      <div className={styles.previewRecipientList}>
+                        {item.cc_addrs.map((addr) => (
+                          <span key={addr} className={styles.previewCcTag}>
+                            {addr}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
 
                   <div className={styles.previewBodySection}>
                     <span className={styles.previewFieldLabel}>邮件正文</span>
@@ -683,6 +711,21 @@ export function SendEmailModal({
               </Button>
             </div>
           </div>
+
+          {ccRecipients.length > 0 && (
+            <div className={styles.ccNoticeBar}>
+              <span className={styles.ccNoticeLabel}>
+                全局固定抄送（管理员统一配置，发信时自动抄送，不可取消）：
+              </span>
+              <div className={styles.ccPillGroup}>
+                {ccRecipients.map((addr) => (
+                  <span key={addr} className={styles.ccReadonlyPill}>
+                    {addr}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
 
           {suggestionFailed && (
             <div className={`${styles.noticeBanner} ${styles.noticeWarning}`} role="alert">

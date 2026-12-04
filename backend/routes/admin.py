@@ -23,6 +23,7 @@ from backend.mail_settings import (
     get_smtp_settings_summary,
     reset_smtp_settings,
     reset_system_recipients_override,
+    save_global_cc_recipients,
     save_smtp_settings,
     save_system_recipients_override,
     test_smtp_settings,
@@ -473,6 +474,34 @@ async def api_admin_update_email_settings(request: Request) -> JSONResponse:
         request,
     )
     return JSONResponse(summary)
+
+
+@router.put("/admin/email-settings/cc")
+async def api_admin_update_email_cc(request: Request) -> JSONResponse:
+    admin = require_admin(request)
+    payload = await read_json(request)
+    raw_cc = payload.get("cc_recipients")
+    if not isinstance(raw_cc, list):
+        raise HTTPException(status_code=400, detail="cc_recipients 必须是抄送人邮箱数组")
+    try:
+        saved = save_global_cc_recipients(raw_cc, admin["username"])
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    record_audit(
+        admin["id"],
+        "email_cc_updated",
+        f"管理员更新全局抄送人（共 {len(saved['recipients'])} 人）",
+        request,
+    )
+    return JSONResponse(
+        {
+            "ok": True,
+            "cc_recipients": saved["recipients"],
+            "cc_updated_at": saved["updated_at"],
+            "cc_updated_by": saved["updated_by"],
+        }
+    )
 
 
 @router.post("/admin/email-settings/test")

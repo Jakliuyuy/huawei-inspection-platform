@@ -74,6 +74,24 @@ def get_system_recipients_for_file(
     return []
 
 
+def _dedupe_cc_against_to(to_addrs: list[str], cc_addrs: Optional[list[str]]) -> list[str]:
+    if not cc_addrs:
+        return []
+    to_lower = {addr.strip().lower() for addr in to_addrs if addr and addr.strip()}
+    seen: set[str] = set()
+    result: list[str] = []
+    for raw in cc_addrs:
+        addr = str(raw).strip()
+        if not addr:
+            continue
+        key = addr.lower()
+        if key in to_lower or key in seen:
+            continue
+        seen.add(key)
+        result.append(addr)
+    return result
+
+
 def _build_message(
     username: str,
     from_name: str,
@@ -81,10 +99,14 @@ def _build_message(
     subject: str,
     body: str,
     attachments: Optional[list[tuple[str, bytes]]] = None,
+    cc_addrs: Optional[list[str]] = None,
 ) -> MIMEMultipart:
     msg = MIMEMultipart()
     msg["From"] = formataddr((from_name, username))
     msg["To"] = ", ".join(to_addrs)
+    effective_cc = _dedupe_cc_against_to(to_addrs, cc_addrs)
+    if effective_cc:
+        msg["Cc"] = ", ".join(effective_cc)
     msg["Subject"] = Header(subject, "utf-8")
     msg.attach(MIMEText(body, "plain", "utf-8"))
 
@@ -106,7 +128,7 @@ def send_emails(
 ) -> list[dict[str, Any]]:
     """一次建连并登录后连续投递多封邮件，按入参顺序返回每封的结果。
 
-    messages 中每项需包含 to_addrs/subject/body，可选 attachments。
+    messages 中每项需包含 to_addrs/subject/body，可选 cc_addrs/attachments。
     """
     results: list[dict[str, Any]] = []
     context = ssl.create_default_context()
@@ -114,6 +136,8 @@ def send_emails(
         server.login(username, password)
         for message in messages:
             to_addrs = message.get("to_addrs", [])
+            effective_cc = _dedupe_cc_against_to(to_addrs, message.get("cc_addrs"))
+            envelope_addrs = [*to_addrs, *effective_cc]
             try:
                 msg = _build_message(
                     username,
@@ -122,8 +146,9 @@ def send_emails(
                     message.get("subject", ""),
                     message.get("body", ""),
                     message.get("attachments"),
+                    cc_addrs=effective_cc,
                 )
-                refused = server.sendmail(username, to_addrs, msg.as_string())
+                refused = server.sendmail(username, envelope_addrs, msg.as_string())
                 results.append({"ok": not refused, "refused": sorted(refused), "error": ""})
             except Exception as exc:
                 results.append({"ok": False, "refused": [], "error": str(exc)})

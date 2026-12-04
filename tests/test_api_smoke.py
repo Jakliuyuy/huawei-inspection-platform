@@ -118,6 +118,7 @@ def test_health_is_public(client):
         ("get", "/api/admin/system-configs"),
         ("get", "/api/admin/email-settings"),
         ("put", "/api/admin/email-settings"),
+        ("put", "/api/admin/email-settings/cc"),
         ("post", "/api/admin/email-settings/test"),
         ("put", "/api/admin/system-configs/TOC/recipients"),
         ("put", "/api/admin/users/1/role"),
@@ -373,6 +374,7 @@ def test_non_admin_cannot_reach_admin_endpoints(plain_user):
         assert plain_user.get(path).status_code == 403, f"{path} 未拦截非管理员"
 
     assert plain_user.put("/api/admin/email-settings", json={"host": "smtp.163.com"}).status_code == 403
+    assert plain_user.put("/api/admin/email-settings/cc", json={"cc_recipients": ["cc@example.com"]}).status_code == 403
     assert plain_user.post("/api/admin/email-settings/test", json={}).status_code == 403
     assert plain_user.put(
         "/api/admin/system-configs/TOC/recipients", json={"recipients": ["a@example.com"]}
@@ -1760,6 +1762,155 @@ def test_preview_email_endpoint_and_security(admin, plain_user, app_module):
     finally:
         admin.put("/api/admin/email-settings", json={"reset_to_env": True})
         admin.delete(f"/api/admin/jobs/{job_id}")
+
+
+def test_global_cc_settings_preview_and_forced_delivery(admin, plain_user, app_module, monkeypatch):
+    """验证全局统一固定抄送人：管理员可配置、SMTP 重置解耦、普通用户不可篡改且真实 SMTP 抄送生效。"""
+    import email as std_email
+    import json as _json
+
+    import backend.email_service as email_service
+    import backend.routes.email as email_route
+    from backend.config import config, now_local
+    from backend.db import db_session
+
+    plain_me = plain_user.get("/api/auth/me").json()
+    job_id = "20260904-global-cc-1"
+    out_dir = config.report_dir / job_id
+    out_dir.mkdir(parents=True, exist_ok=True)
+    toc_doc = out_dir / "TOC2026-09-04日巡检报告.docx"
+    toc_doc.write_bytes(b"PK\x03\x04toc-global-cc-test")
+    ts = now_local().isoformat()
+    with db_session() as conn:
+        with conn:
+            conn.execute(
+                """
+                INSERT INTO jobs (
+                    id, user_id, status, progress, status_detail, input_path, output_path,
+                    created_at, finished_at, generated_files, report_date, selected_systems
+                ) VALUES (?, ?, 'completed', 100, '完成', '', ?, ?, ?, ?, '2026-09-04', '["TOC"]')
+                """,
+                (
+                    job_id,
+                    plain_me["id"],
+                    str(out_dir),
+                    ts,
+                    ts,
+                    _json.dumps([str(toc_doc)], ensure_ascii=False),
+                ),
+            )
+
+    try:
+        # 1) 非法请求校验：非数组 / 非法邮箱均返回 400
+        assert admin.put("/api/admin/email-settings/cc", json={"cc_recipients": "bad"}).status_code == 400
+        assert (
+            admin.put("/api/admin/email-settings/cc", json={"cc_recipients": ["not-an-email"]}).status_code
+            == 400
+        )
+
+        # 获取 TOC 默认第一主送人用于测试主送与抄送重叠去重
+        sugg_init = plain_user.get(f"/api/jobs/{job_id}/email-suggestions")
+        assert sugg_init.status_code == 200
+        toc_first_recipient = sugg_init.json()["suggestions"][0]["recipients"][0]
+
+        # 2) 管理员保存全局抄送人（包含重复大小写邮箱 + 与 TOC 主送人重叠地址 + 独立抄送地址）
+        r_save_cc = admin.put(
+            "/api/admin/email-settings/cc",
+            json={
+                "cc_recipients": [
+                    toc_first_recipient,
+                    "leader-cc@xz.chinamobile.com",
+                    "LEADER-CC@xz.chinamobile.com",
+                ]
+            },
+        )
+        assert r_save_cc.status_code == 200, r_save_cc.text
+        saved_cc = r_save_cc.json()
+        assert saved_cc["ok"] is True
+        assert saved_cc["cc_recipients"] == [toc_first_recipient, "leader-cc@xz.chinamobile.com"]
+
+        # GET /api/admin/email-settings 返回 cc_recipients
+        email_cfg = admin.get("/api/admin/email-settings").json()
+        assert email_cfg["cc_recipients"] == [toc_first_recipient, "leader-cc@xz.chinamobile.com"]
+
+        # 3) 重置 SMTP 配置绝不应清除全局抄送人
+        r_reset_smtp = admin.put("/api/admin/email-settings", json={"reset_to_env": True})
+        assert r_reset_smtp.status_code == 200
+        assert r_reset_smtp.json()["cc_recipients"] == [toc_first_recipient, "leader-cc@xz.chinamobile.com"]
+
+        # 4) 普通用户 email-suggestions 与 preview-email 均可看到固定抄送，且单封抄送已去重主送人
+        r_sugg = plain_user.get(f"/api/jobs/{job_id}/email-suggestions")
+        assert r_sugg.status_code == 200
+        assert r_sugg.json()["cc_recipients"] == [toc_first_recipient, "leader-cc@xz.chinamobile.com"]
+
+        r_prev = plain_user.post(
+            f"/api/jobs/{job_id}/preview-email",
+            json={"files": [{"name": toc_doc.name, "recipients": [toc_first_recipient]}]},
+        )
+        assert r_prev.status_code == 200, r_prev.text
+        prev_data = r_prev.json()
+        assert prev_data["cc_recipients"] == [toc_first_recipient, "leader-cc@xz.chinamobile.com"]
+        assert prev_data["emails"][0]["to_addrs"] == [toc_first_recipient]
+        assert prev_data["emails"][0]["cc_addrs"] == ["leader-cc@xz.chinamobile.com"]
+
+        # 5) 拦截底层 smtplib.SMTP_SSL 验证真实 send_emails 构造了 Cc 头和全量信封收件人
+        smtp_calls: list[dict] = []
+
+        class FakeSMTPSSL:
+            def __init__(self, host, port, context=None, timeout=None):
+                self.record = {"host": host, "port": port, "sent": []}
+                smtp_calls.append(self.record)
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, exc_type, exc, tb):
+                return False
+
+            def login(self, username, password):
+                self.record["username"] = username
+                self.record["password"] = password
+
+            def sendmail(self, from_addr, to_addrs, raw_msg):
+                self.record["sent"].append((from_addr, list(to_addrs), raw_msg))
+                return {}
+
+        monkeypatch.setattr(email_service.smtplib, "SMTP_SSL", FakeSMTPSSL)
+        monkeypatch.setattr(email_route, "SMTP_HOST", "smtp.cc.test")
+        monkeypatch.setattr(email_route, "SMTP_USERNAME", "cc-sender@example.com")
+        monkeypatch.setattr(email_route, "SMTP_PASSWORD", "cc-secret")
+
+        # 普通用户请求里即使故意传入虚假 cc/cc_recipients 试图覆盖，后端也必须忽略并强制用全局配置
+        r_send = plain_user.post(
+            f"/api/jobs/{job_id}/send-email",
+            json={
+                "cc": [],
+                "cc_recipients": ["evil@outside.com"],
+                "files": [
+                    {
+                        "name": toc_doc.name,
+                        "recipients": [toc_first_recipient],
+                        "cc": [],
+                    }
+                ],
+            },
+        )
+        assert r_send.status_code == 200, r_send.text
+        send_res = r_send.json()
+        assert send_res["sent"][0]["cc"] == ["leader-cc@xz.chinamobile.com"]
+
+        assert len(smtp_calls) == 1
+        assert len(smtp_calls[0]["sent"]) == 1
+        _, envelope_addrs, raw_msg = smtp_calls[0]["sent"][0]
+        assert envelope_addrs == [toc_first_recipient, "leader-cc@xz.chinamobile.com"]
+        parsed_msg = std_email.message_from_string(raw_msg)
+        assert parsed_msg["Cc"] == "leader-cc@xz.chinamobile.com"
+        assert "evil@outside.com" not in raw_msg
+    finally:
+        admin.put("/api/admin/email-settings/cc", json={"cc_recipients": []})
+        admin.put("/api/admin/email-settings", json={"reset_to_env": True})
+        admin.delete(f"/api/admin/jobs/{job_id}")
+
 
 
 

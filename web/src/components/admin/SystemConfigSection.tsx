@@ -475,6 +475,148 @@ function SmtpSettingsCard({
   )
 }
 
+function GlobalCcSettingsCard({
+  emailSettings,
+  loading,
+  onRefresh,
+}: {
+  emailSettings: EmailSettingsResponse | null
+  loading: boolean
+  onRefresh: () => void | Promise<void>
+}) {
+  const { message } = AntApp.useApp()
+  const [draftCc, setDraftCc] = useState<string[]>(
+    () => emailSettings?.cc_recipients ?? [],
+  )
+  const [saving, setSaving] = useState(false)
+
+  useEffect(() => {
+    setDraftCc(emailSettings?.cc_recipients ?? [])
+  }, [emailSettings?.cc_recipients])
+
+  const invalidEmails = draftCc.filter((email) => !isValidEmail(email))
+  const overLimit = draftCc.length > MAX_RECIPIENTS
+  const hasValidationError = invalidEmails.length > 0 || overLimit
+  const savedCount = emailSettings?.cc_recipients?.length ?? 0
+
+  const handleSave = async () => {
+    if (hasValidationError) return
+    setSaving(true)
+    try {
+      await request<{
+        ok: boolean
+        cc_recipients: string[]
+        cc_updated_at?: string | null
+        cc_updated_by?: string | null
+      }>('/admin/email-settings/cc', {
+        method: 'PUT',
+        body: JSON.stringify({ cc_recipients: draftCc }),
+      })
+      message.success(
+        draftCc.length > 0
+          ? `已保存 ${draftCc.length} 位全局固定抄送人`
+          : '已清空全局固定抄送人',
+      )
+      await onRefresh()
+    } catch (error) {
+      message.error(error instanceof Error ? error.message : '保存全局抄送人失败')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <div className={styles.panelCard}>
+      <div className={styles.cardHeaderBar}>
+        <div className={styles.cardTitleGroup}>
+          <div className={styles.smtpHeaderTitleRow}>
+            <h3 className={styles.cardTitle}>
+              <MailOutlined />
+              全局邮件抄送人（固定抄送）
+            </h3>
+            {savedCount > 0 ? (
+              <Tag variant="filled" color="cyan" icon={<LockOutlined />}>
+                已配置 {savedCount} 人
+              </Tag>
+            ) : (
+              <Tag variant="filled">未配置抄送人</Tag>
+            )}
+          </div>
+          <span className={styles.cardSubtitle}>
+            {emailSettings?.cc_updated_at ? (
+              <>
+                最近由 <MonoText>{emailSettings.cc_updated_by || '管理员'}</MonoText> 更新于{' '}
+                <MonoText>{formatTime(emailSettings.cc_updated_at)}</MonoText> · 所有巡检报告发信将自动抄送
+              </>
+            ) : (
+              '仅平台管理员可增删维护；配置后全部报告发信均固定自动抄送，普通用户仅可见不可取消'
+            )}
+          </span>
+        </div>
+
+        <div className={styles.toolbarRight}>
+          <span className={overLimit ? styles.whitelistCountError : styles.monoMeta}>
+            {draftCc.length} / {MAX_RECIPIENTS} 人
+          </span>
+        </div>
+      </div>
+
+      <div className={styles.panelBodyPadded}>
+        <div className={styles.whitelistFieldBlock}>
+          <Select
+            mode="tags"
+            tokenSeparators={[',', ';', '，', '；', ' ']}
+            value={draftCc}
+            onChange={(values) => setDraftCc(normalizeRecipientList(values))}
+            placeholder="输入或粘贴抄送邮箱地址（支持逗号、分号、空格分隔），按回车确认"
+            className={styles.fullWidthInput}
+            open={false}
+            suffixIcon={null}
+            disabled={loading && !emailSettings}
+            status={hasValidationError ? 'error' : undefined}
+          />
+
+          {invalidEmails.length > 0 && (
+            <div className={styles.whitelistError}>
+              以下抄送邮箱格式无效，请移除或修正：{invalidEmails.join('、')}
+            </div>
+          )}
+          {overLimit && (
+            <div className={styles.whitelistError}>
+              全局抄送人最多允许配置 {MAX_RECIPIENTS} 名，当前已超出 {draftCc.length - MAX_RECIPIENTS}{' '}
+              名。
+            </div>
+          )}
+        </div>
+
+        <div className={styles.smtpFooterBar}>
+          <span className={styles.mutedMeta}>
+            <SafetyCertificateOutlined />{' '}
+            配置后所有报告邮件发出时均自动固定抄送（与主送人重复时自动去重），普通用户仅可见不可取消。
+          </span>
+          <div className={styles.toolbarRight}>
+            <Button
+              disabled={saving || draftCc.length === 0}
+              onClick={() => setDraftCc([])}
+            >
+              清空
+            </Button>
+            <Button
+              type="primary"
+              icon={<SaveOutlined />}
+              loading={saving}
+              disabled={hasValidationError || (loading && !emailSettings)}
+              onClick={() => void handleSave()}
+            >
+              保存抄送人
+            </Button>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 function SystemRecipientsModal({
   system,
   onClose,
@@ -956,6 +1098,12 @@ export function SystemConfigSection({
       </div>
 
       <SmtpSettingsCard
+        emailSettings={emailSettings}
+        loading={loading}
+        onRefresh={onRefresh}
+      />
+
+      <GlobalCcSettingsCard
         emailSettings={emailSettings}
         loading={loading}
         onRefresh={onRefresh}

@@ -32,6 +32,7 @@ export type EmailPreviewAttachment = {
 
 export type EmailPreviewItem = {
   to_addrs: string[]
+  cc_addrs?: string[]
   subject: string
   body: string
   attachments: EmailPreviewAttachment[]
@@ -44,6 +45,7 @@ export type EmailPreviewResponse = {
   from_name: string
   from_address: string
   smtp_configured: boolean
+  cc_recipients?: string[]
   emails: EmailPreviewItem[]
   missing_files: string[]
 }
@@ -309,6 +311,9 @@ export type EmailSettingsResponse = {
   source: 'database' | 'env' | 'unconfigured'
   updated_at?: string | null
   updated_by?: string | null
+  cc_recipients?: string[]
+  cc_updated_at?: string | null
+  cc_updated_by?: string | null
 }
 
 export type SystemConfigsResponse = {

@@ -89,7 +89,11 @@ def test_vbs_escapes_dynamic_values_and_has_stable_canonical_digest():
     assert 'SYSTEM_KEY & "_summary_" & runStamp & ".log"' in script
     assert '"device_not_connected"' in script
     assert '"logging_failed"' in script
-    assert "DeviceAlias(name)" in script
+    assert "DeviceAlias(d(0))" in script
+    assert "ResolveByExactIp" in script
+    assert "ContainsTokenIp" in script
+    assert "ContainsTokenName" in script
+    assert "ExtractPromptHost" in script
 
 
 def _write_valid_batch(root: Path, *, digest: str, status: str = "success", include_second: bool = True):

@@ -1476,7 +1476,7 @@ def test_tob_friday_job_email_suggestions_and_mail_subject(admin):
     assert build_email_subject(["TOB2026-09-04日巡检报告.docx"]) == "2026-09-04 TOB巡检报告"
     assert (
         build_email_body(["TOB2026-09-04日巡检报告.docx"], report_date="2026-09-04")
-        == "各位领导，请查收2026年9月4日的巡检报告"
+        == "尊敬的领导，9月4日设备巡检结果无异常，见附件"
     )
 
     # 动态锁定版本在周五生成 2 份 TOB 报告时应通过校验
@@ -1624,7 +1624,7 @@ def test_email_grouping_subject_and_body_policy(admin, app_module, monkeypatch):
         for subject, att_count in expected_subjects.items():
             msg = by_subject[subject]
             assert len(msg["attachments"]) == att_count
-            assert msg["body"] == "各位领导，请查收2026年9月4日的巡检报告"
+            assert msg["body"] == "尊敬的领导，9月4日设备巡检结果无异常，见附件"
 
         netmgmt_msg = by_subject["2026-09-04 网管巡检报告"]
         assert [name for name, _ in netmgmt_msg["attachments"]] == [
@@ -1642,7 +1642,7 @@ def test_email_grouping_subject_and_body_policy(admin, app_module, monkeypatch):
         assert build_email_subject(["TOB2025.12.29-2026.1.2周巡检报告.docx"]) == "2026-01-02 TOB周巡检报告"
         assert (
             build_email_body(["TOB2025.12.29-2026.1.2周巡检报告.docx"])
-            == "各位领导，请查收2026年1月2日的巡检报告"
+            == "尊敬的领导，1月2日设备巡检结果无异常，见附件"
         )
         assert build_email_subject(["网管2系统网络设备2026-12-04日巡检报告.docx"]) == "2026-12-04 网管巡检报告"
         assert build_email_subject(["核心网关2026-12-04日巡检报告.docx"]) == "2026-12-04 核心网关巡检报告"
@@ -1737,7 +1737,7 @@ def test_preview_email_endpoint_and_security(admin, plain_user, app_module):
             mail_item = by_subject[subject]
             assert len(mail_item["attachments"]) == att_count
             assert mail_item["merged"] is merged
-            assert mail_item["body"] == "各位领导，请查收2026年9月4日的巡检报告"
+            assert mail_item["body"] == "尊敬的领导，9月4日设备巡检结果无异常，见附件"
 
         # 外部非白名单收件人必须返回 403
         r_forbidden_rcpt = admin.post(

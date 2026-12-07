@@ -137,7 +137,7 @@ def build_email_subject(file_names: list[str], report_date: str | None = None) -
 
 def build_email_body(file_names: list[str], report_date: str | None = None) -> str:
     resolved_date = _resolve_report_date(file_names, report_date) or now_local().date()
-    return f"各位领导，请查收{resolved_date.year}年{resolved_date.month}月{resolved_date.day}日的巡检报告"
+    return f"尊敬的领导，{resolved_date.month}月{resolved_date.day}日设备巡检结果无异常，见附件"
 
 
 def suggested_recipients_for_file(file_name: str) -> list[str]:

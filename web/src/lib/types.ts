@@ -314,6 +314,11 @@ export type EmailSettingsResponse = {
   cc_recipients?: string[]
   cc_updated_at?: string | null
   cc_updated_by?: string | null
+  body_template?: string
+  default_body_template?: string
+  body_template_customized?: boolean
+  body_updated_at?: string | null
+  body_updated_by?: string | null
 }
 
 export type SystemConfigsResponse = {

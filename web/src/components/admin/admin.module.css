@@ -918,6 +918,13 @@
   margin-bottom: 14px;
 }
 
+.bodyTokenBar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
 .whitelistFieldHeader {
   display: flex;
   align-items: center;

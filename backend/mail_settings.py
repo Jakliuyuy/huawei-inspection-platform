@@ -14,7 +14,103 @@ from backend.email_service import _build_message, is_valid_email
 
 SMTP_CONFIG_KEY = "smtp_config"
 GLOBAL_CC_CONFIG_KEY = "global_cc_recipients"
+EMAIL_BODY_TEMPLATE_KEY = "email_body_template"
+DEFAULT_EMAIL_BODY_TEMPLATE = "尊敬的领导，{M}月{D}日设备巡检结果无异常，见附件"
+MAX_EMAIL_BODY_TEMPLATE_LENGTH = 2000
 SMTP_TEST_TIMEOUT_SECONDS = 15
+
+
+def get_email_body_template_settings() -> dict[str, Any]:
+    default_result = {
+        "template": DEFAULT_EMAIL_BODY_TEMPLATE,
+        "default_template": DEFAULT_EMAIL_BODY_TEMPLATE,
+        "customized": False,
+        "updated_at": None,
+        "updated_by": None,
+    }
+    try:
+        with db_session() as conn:
+            row = conn.execute(
+                "SELECT value, updated_at, updated_by FROM app_settings WHERE key = ?",
+                (EMAIL_BODY_TEMPLATE_KEY,),
+            ).fetchone()
+    except sqlite3.Error:
+        return default_result
+    if row is None:
+        return default_result
+    try:
+        parsed = json.loads(row["value"])
+    except (TypeError, ValueError):
+        return default_result
+
+    raw_template = parsed.get("template") if isinstance(parsed, dict) else parsed
+    if not isinstance(raw_template, str):
+        return default_result
+    cleaned = raw_template.replace("\r\n", "\n").strip()
+    if not cleaned:
+        return default_result
+    return {
+        "template": cleaned,
+        "default_template": DEFAULT_EMAIL_BODY_TEMPLATE,
+        "customized": True,
+        "updated_at": row["updated_at"],
+        "updated_by": row["updated_by"],
+    }
+
+
+def get_effective_email_body_template() -> str:
+    return get_email_body_template_settings()["template"]
+
+
+def save_email_body_template(template: Any, updated_by: str) -> dict[str, Any]:
+    if not isinstance(template, str):
+        raise ValueError("邮件正文内容必须为文本")
+    cleaned = template.replace("\r\n", "\n").strip()
+    if not cleaned:
+        raise ValueError("邮件正文内容不能为空")
+    if len(cleaned) > MAX_EMAIL_BODY_TEMPLATE_LENGTH:
+        raise ValueError(f"邮件正文内容不能超过 {MAX_EMAIL_BODY_TEMPLATE_LENGTH} 个字符")
+
+    now_iso = now_local().isoformat()
+    stored_payload = {"template": cleaned}
+    with db_session() as conn:
+        with conn:
+            conn.execute(
+                """
+                INSERT INTO app_settings (key, value, updated_at, updated_by)
+                VALUES (?, ?, ?, ?)
+                ON CONFLICT(key) DO UPDATE SET
+                    value = excluded.value,
+                    updated_at = excluded.updated_at,
+                    updated_by = excluded.updated_by
+                """,
+                (
+                    EMAIL_BODY_TEMPLATE_KEY,
+                    json.dumps(stored_payload, ensure_ascii=False),
+                    now_iso,
+                    updated_by,
+                ),
+            )
+    return {
+        "template": cleaned,
+        "default_template": DEFAULT_EMAIL_BODY_TEMPLATE,
+        "customized": True,
+        "updated_at": now_iso,
+        "updated_by": updated_by,
+    }
+
+
+def reset_email_body_template() -> dict[str, Any]:
+    with db_session() as conn:
+        with conn:
+            conn.execute("DELETE FROM app_settings WHERE key = ?", (EMAIL_BODY_TEMPLATE_KEY,))
+    return {
+        "template": DEFAULT_EMAIL_BODY_TEMPLATE,
+        "default_template": DEFAULT_EMAIL_BODY_TEMPLATE,
+        "customized": False,
+        "updated_at": None,
+        "updated_by": None,
+    }
 
 
 def _normalize_cc_recipients(raw_items: Any) -> list[str]:
@@ -214,6 +310,7 @@ def get_smtp_settings_summary(
     has_password = bool(effective["password"])
     configured = bool(effective["host"] and effective["username"] and has_password)
     cc_info = get_global_cc_settings()
+    body_info = get_email_body_template_settings()
     return {
         "host": effective["host"],
         "port": int(effective["port"]),
@@ -227,6 +324,11 @@ def get_smtp_settings_summary(
         "cc_recipients": cc_info["recipients"],
         "cc_updated_at": cc_info["updated_at"],
         "cc_updated_by": cc_info["updated_by"],
+        "body_template": body_info["template"],
+        "default_body_template": body_info["default_template"],
+        "body_template_customized": body_info["customized"],
+        "body_updated_at": body_info["updated_at"],
+        "body_updated_by": body_info["updated_by"],
     }
 
 
@@ -289,6 +391,7 @@ def save_smtp_settings(
     has_password = bool(final_password)
     configured = bool(host_val and username_val and has_password)
     cc_info = get_global_cc_settings()
+    body_info = get_email_body_template_settings()
     return {
         "host": host_val,
         "port": port_val,
@@ -302,6 +405,11 @@ def save_smtp_settings(
         "cc_recipients": cc_info["recipients"],
         "cc_updated_at": cc_info["updated_at"],
         "cc_updated_by": cc_info["updated_by"],
+        "body_template": body_info["template"],
+        "default_body_template": body_info["default_template"],
+        "body_template_customized": body_info["customized"],
+        "body_updated_at": body_info["updated_at"],
+        "body_updated_by": body_info["updated_by"],
     }
 
 

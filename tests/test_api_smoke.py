@@ -119,6 +119,7 @@ def test_health_is_public(client):
         ("get", "/api/admin/email-settings"),
         ("put", "/api/admin/email-settings"),
         ("put", "/api/admin/email-settings/cc"),
+        ("put", "/api/admin/email-settings/body"),
         ("post", "/api/admin/email-settings/test"),
         ("put", "/api/admin/system-configs/TOC/recipients"),
         ("put", "/api/admin/users/1/role"),
@@ -375,6 +376,7 @@ def test_non_admin_cannot_reach_admin_endpoints(plain_user):
 
     assert plain_user.put("/api/admin/email-settings", json={"host": "smtp.163.com"}).status_code == 403
     assert plain_user.put("/api/admin/email-settings/cc", json={"cc_recipients": ["cc@example.com"]}).status_code == 403
+    assert plain_user.put("/api/admin/email-settings/body", json={"body_template": "hello"}).status_code == 403
     assert plain_user.post("/api/admin/email-settings/test", json={}).status_code == 403
     assert plain_user.put(
         "/api/admin/system-configs/TOC/recipients", json={"recipients": ["a@example.com"]}
@@ -1910,6 +1912,116 @@ def test_global_cc_settings_preview_and_forced_delivery(admin, plain_user, app_m
         admin.put("/api/admin/email-settings/cc", json={"cc_recipients": []})
         admin.put("/api/admin/email-settings", json={"reset_to_env": True})
         admin.delete(f"/api/admin/jobs/{job_id}")
+
+
+def test_admin_email_body_template_customization_and_delivery(admin, plain_user, app_module, monkeypatch):
+    """验证管理员可在后台在线编辑/恢复邮件正文模板，且预览与真实发信即刻生效。"""
+    import json as _json
+
+    import backend.routes.email as email_route
+    from backend.config import config, now_local
+    from backend.db import db_session
+
+    plain_me = plain_user.get("/api/auth/me").json()
+    job_id = "20260904-email-body-tpl-1"
+    out_dir = config.report_dir / job_id
+    out_dir.mkdir(parents=True, exist_ok=True)
+    toc_doc = out_dir / "TOC2026-09-04日巡检报告.docx"
+    toc_doc.write_bytes(b"PK\x03\x04toc-body-tpl-test")
+    ts = now_local().isoformat()
+    with db_session() as conn:
+        with conn:
+            conn.execute(
+                """
+                INSERT INTO jobs (
+                    id, user_id, status, progress, status_detail, input_path, output_path,
+                    created_at, finished_at, generated_files, report_date, selected_systems
+                ) VALUES (?, ?, 'completed', 100, '完成', '', ?, ?, ?, ?, '2026-09-04', '["TOC"]')
+                """,
+                (
+                    job_id,
+                    plain_me["id"],
+                    str(out_dir),
+                    ts,
+                    ts,
+                    _json.dumps([str(toc_doc)], ensure_ascii=False),
+                ),
+            )
+
+    try:
+        # 1) 参数校验：空内容、纯空白、超长、非文本均返回 400
+        assert admin.put("/api/admin/email-settings/body", json={"body_template": ""}).status_code == 400
+        assert admin.put("/api/admin/email-settings/body", json={"body_template": "   \n  "}).status_code == 400
+        assert admin.put("/api/admin/email-settings/body", json={"body_template": "a" * 2001}).status_code == 400
+        assert admin.put("/api/admin/email-settings/body", json={"body_template": 123}).status_code == 400
+
+        # 2) 管理员保存自定义多行模板（含日期变量与未定义花括号，验证渲染安全不报错）
+        custom_tpl = "尊敬的各位领导：\n{M}月{D}日（{YYYY-MM-DD}）巡检完成，状态正常，详见附件。{未定义标记}"
+        r_save = admin.put("/api/admin/email-settings/body", json={"body_template": custom_tpl})
+        assert r_save.status_code == 200, r_save.text
+        saved = r_save.json()
+        assert saved["ok"] is True
+        assert saved["body_template"] == custom_tpl
+        assert saved["body_template_customized"] is True
+
+        # GET /api/admin/email-settings 同步带出自定义模板
+        cfg = admin.get("/api/admin/email-settings").json()
+        assert cfg["body_template"] == custom_tpl
+        assert cfg["body_template_customized"] is True
+
+        # 3) 重置 SMTP 配置不清除正文模板
+        r_reset_smtp = admin.put("/api/admin/email-settings", json={"reset_to_env": True})
+        assert r_reset_smtp.status_code == 200
+        assert r_reset_smtp.json()["body_template"] == custom_tpl
+        assert r_reset_smtp.json()["body_template_customized"] is True
+
+        # 4) 预览与实际发信均即刻按自定义模板渲染报告归档日期
+        sugg = plain_user.get(f"/api/jobs/{job_id}/email-suggestions").json()["suggestions"]
+        toc_rcpt = sugg[0]["recipients"][0]
+        expected_rendered = "尊敬的各位领导：\n9月4日（2026-09-04）巡检完成，状态正常，详见附件。{未定义标记}"
+
+        r_prev = plain_user.post(
+            f"/api/jobs/{job_id}/preview-email",
+            json={"files": [{"name": toc_doc.name, "recipients": [toc_rcpt]}]},
+        )
+        assert r_prev.status_code == 200, r_prev.text
+        assert r_prev.json()["emails"][0]["body"] == expected_rendered
+
+        captured: list[dict] = []
+
+        def fake_send_emails(**kwargs):
+            captured.extend(kwargs["messages"])
+            return [{"ok": True, "refused": [], "error": ""} for _ in kwargs["messages"]]
+
+        monkeypatch.setattr(email_route, "SMTP_HOST", "smtp.body.test")
+        monkeypatch.setattr(email_route, "SMTP_USERNAME", "body-sender@example.com")
+        monkeypatch.setattr(email_route, "SMTP_PASSWORD", "body-secret")
+        monkeypatch.setattr(email_route, "send_emails", fake_send_emails)
+
+        r_send = plain_user.post(
+            f"/api/jobs/{job_id}/send-email",
+            json={"files": [{"name": toc_doc.name, "recipients": [toc_rcpt]}]},
+        )
+        assert r_send.status_code == 200, r_send.text
+        assert len(captured) == 1
+        assert captured[0]["body"] == expected_rendered
+
+        # 5) 恢复默认正文模板后即刻回落默认文案
+        r_reset_body = admin.put("/api/admin/email-settings/body", json={"reset": True})
+        assert r_reset_body.status_code == 200, r_reset_body.text
+        assert r_reset_body.json()["body_template_customized"] is False
+
+        r_prev_default = plain_user.post(
+            f"/api/jobs/{job_id}/preview-email",
+            json={"files": [{"name": toc_doc.name, "recipients": [toc_rcpt]}]},
+        )
+        assert r_prev_default.status_code == 200
+        assert r_prev_default.json()["emails"][0]["body"] == "尊敬的领导，9月4日设备巡检结果无异常，见附件"
+    finally:
+        admin.put("/api/admin/email-settings/body", json={"reset": True})
+        admin.put("/api/admin/email-settings", json={"reset_to_env": True})
+        admin.delete(f"/api/admin/jobs/{job_id}")
+
 
 
 

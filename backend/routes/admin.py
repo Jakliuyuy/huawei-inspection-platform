@@ -21,8 +21,10 @@ from backend.mail_settings import (
     get_all_recipient_overrides,
     get_effective_smtp_config,
     get_smtp_settings_summary,
+    reset_email_body_template,
     reset_smtp_settings,
     reset_system_recipients_override,
+    save_email_body_template,
     save_global_cc_recipients,
     save_smtp_settings,
     save_system_recipients_override,
@@ -500,6 +502,48 @@ async def api_admin_update_email_cc(request: Request) -> JSONResponse:
             "cc_recipients": saved["recipients"],
             "cc_updated_at": saved["updated_at"],
             "cc_updated_by": saved["updated_by"],
+        }
+    )
+
+
+@router.put("/admin/email-settings/body")
+async def api_admin_update_email_body(request: Request) -> JSONResponse:
+    admin = require_admin(request)
+    payload = await read_json(request)
+    if bool(payload.get("reset", False)):
+        restored = reset_email_body_template()
+        record_audit(admin["id"], "email_body_reset", "管理员恢复邮件发送正文为默认模板", request)
+        return JSONResponse(
+            {
+                "ok": True,
+                "body_template": restored["template"],
+                "default_body_template": restored["default_template"],
+                "body_template_customized": restored["customized"],
+                "body_updated_at": restored["updated_at"],
+                "body_updated_by": restored["updated_by"],
+            }
+        )
+
+    raw_body = payload.get("body_template")
+    try:
+        saved = save_email_body_template(raw_body, admin["username"])
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    record_audit(
+        admin["id"],
+        "email_body_updated",
+        f"管理员更新邮件发送正文模板（长度 {len(saved['template'])} 字）",
+        request,
+    )
+    return JSONResponse(
+        {
+            "ok": True,
+            "body_template": saved["template"],
+            "default_body_template": saved["default_template"],
+            "body_template_customized": saved["customized"],
+            "body_updated_at": saved["updated_at"],
+            "body_updated_by": saved["updated_by"],
         }
     )
 

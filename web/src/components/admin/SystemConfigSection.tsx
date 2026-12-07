@@ -4,6 +4,8 @@ import {
   ClusterOutlined,
   DownOutlined,
   EditOutlined,
+  EyeOutlined,
+  FileTextOutlined,
   HddOutlined,
   LockOutlined,
   MailOutlined,
@@ -56,7 +58,30 @@ type SmtpFormValues = {
 }
 
 const MAX_RECIPIENTS = 20
+const DEFAULT_EMAIL_BODY_TEMPLATE = '尊敬的领导，{M}月{D}日设备巡检结果无异常，见附件'
+const MAX_EMAIL_BODY_LENGTH = 2000
+const EMAIL_BODY_DATE_TOKENS = [
+  { token: '{M}月{D}日', label: 'M月D日（如 12月3日）' },
+  { token: '{YYYY}年{M}月{D}日', label: 'YYYY年M月D日' },
+  { token: '{YYYY-MM-DD}', label: 'YYYY-MM-DD' },
+] as const
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
+
+function renderEmailBodyPreview(template: string): string {
+  const now = new Date()
+  const year = String(now.getFullYear())
+  const month = String(now.getMonth() + 1)
+  const day = String(now.getDate())
+  const mm = month.padStart(2, '0')
+  const dd = day.padStart(2, '0')
+  return template
+    .replaceAll('{YYYY-MM-DD}', `${year}-${mm}-${dd}`)
+    .replaceAll('{YYYY}', year)
+    .replaceAll('{MM}', mm)
+    .replaceAll('{M}', month)
+    .replaceAll('{DD}', dd)
+    .replaceAll('{D}', day)
+}
 
 function isValidEmail(value: string): boolean {
   return EMAIL_PATTERN.test(value.trim())
@@ -617,6 +642,209 @@ function GlobalCcSettingsCard({
   )
 }
 
+function EmailBodyTemplateCard({
+  emailSettings,
+  loading,
+  onRefresh,
+}: {
+  emailSettings: EmailSettingsResponse | null
+  loading: boolean
+  onRefresh: () => void | Promise<void>
+}) {
+  const { message, modal } = AntApp.useApp()
+  const effectiveDefault = emailSettings?.default_body_template || DEFAULT_EMAIL_BODY_TEMPLATE
+  const serverTemplate = emailSettings?.body_template || effectiveDefault
+  const customized = Boolean(emailSettings?.body_template_customized)
+
+  const [draftBody, setDraftBody] = useState<string>(() => serverTemplate)
+  const [saving, setSaving] = useState(false)
+  const [resetting, setResetting] = useState(false)
+
+  useEffect(() => {
+    setDraftBody(emailSettings?.body_template || emailSettings?.default_body_template || DEFAULT_EMAIL_BODY_TEMPLATE)
+  }, [emailSettings?.body_template, emailSettings?.default_body_template])
+
+  const trimmedBody = draftBody.trim()
+  const bodyError = !trimmedBody
+    ? '邮件正文内容不能为空'
+    : trimmedBody.length > MAX_EMAIL_BODY_LENGTH
+      ? `邮件正文内容不能超过 ${MAX_EMAIL_BODY_LENGTH} 个字符`
+      : null
+
+  const renderedPreview = useMemo(
+    () => (trimmedBody ? renderEmailBodyPreview(trimmedBody) : ''),
+    [trimmedBody],
+  )
+
+  const handleInsertToken = (token: string) => {
+    setDraftBody((prev) => `${prev}${token}`)
+  }
+
+  const handleSave = async () => {
+    if (bodyError) return
+    setSaving(true)
+    try {
+      await request<{
+        ok: boolean
+        body_template: string
+        body_template_customized: boolean
+      }>('/admin/email-settings/body', {
+        method: 'PUT',
+        body: JSON.stringify({ body_template: trimmedBody }),
+      })
+      message.success('邮件发送正文模板已保存并立即生效')
+      await onRefresh()
+    } catch (error) {
+      message.error(error instanceof Error ? error.message : '保存邮件正文模板失败')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const handleReset = () => {
+    modal.confirm({
+      title: '恢复默认邮件正文模板？',
+      content: `将清除自定义正文内容，恢复为默认模板：${effectiveDefault}`,
+      okText: '确认恢复',
+      cancelText: '取消',
+      centered: true,
+      onOk: async () => {
+        setResetting(true)
+        try {
+          await request<{
+            ok: boolean
+            body_template: string
+            body_template_customized: boolean
+          }>('/admin/email-settings/body', {
+            method: 'PUT',
+            body: JSON.stringify({ reset: true }),
+          })
+          message.success('已恢复默认邮件正文模板')
+          await onRefresh()
+        } catch (error) {
+          message.error(error instanceof Error ? error.message : '恢复默认邮件正文模板失败')
+        } finally {
+          setResetting(false)
+        }
+      },
+    })
+  }
+
+  return (
+    <div className={styles.panelCard}>
+      <div className={styles.cardHeaderBar}>
+        <div className={styles.cardTitleGroup}>
+          <div className={styles.smtpHeaderTitleRow}>
+            <h3 className={styles.cardTitle}>
+              <FileTextOutlined />
+              邮件发送正文模板
+            </h3>
+            {customized ? (
+              <Tag variant="filled" color="purple">
+                已自定义
+              </Tag>
+            ) : (
+              <Tag variant="filled">默认模板</Tag>
+            )}
+          </div>
+          <span className={styles.cardSubtitle}>
+            {emailSettings?.body_updated_at ? (
+              <>
+                最近由 <MonoText>{emailSettings.body_updated_by || '管理员'}</MonoText> 更新于{' '}
+                <MonoText>{formatTime(emailSettings.body_updated_at)}</MonoText> · 保存后发信与邮件预览即刻生效
+              </>
+            ) : (
+              '仅平台管理员可随时修改邮件正文文案，支持动态日期变量自动替换为巡检报告归档日期'
+            )}
+          </span>
+        </div>
+
+        <div className={styles.toolbarRight}>
+          <span className={bodyError ? styles.whitelistCountError : styles.monoMeta}>
+            {draftBody.length} / {MAX_EMAIL_BODY_LENGTH} 字
+          </span>
+        </div>
+      </div>
+
+      <div className={styles.panelBodyPadded}>
+        <div className={styles.whitelistFieldBlock}>
+          <div className={styles.bodyTokenBar}>
+            <span className={styles.mutedMeta}>点击插入动态日期变量：</span>
+            {EMAIL_BODY_DATE_TOKENS.map((item) => (
+              <Tooltip key={item.token} title={`在末尾插入 ${item.token}`}>
+                <button
+                  type="button"
+                  className={styles.defaultEmailBtn}
+                  disabled={saving || resetting}
+                  onClick={() => handleInsertToken(item.token)}
+                >
+                  {item.label}
+                </button>
+              </Tooltip>
+            ))}
+          </div>
+
+          <Input.TextArea
+            rows={3}
+            maxLength={MAX_EMAIL_BODY_LENGTH}
+            value={draftBody}
+            onChange={(event) => setDraftBody(event.target.value)}
+            placeholder="输入邮件发送正文内容，支持 {M}月{D}日、{YYYY}年{M}月{D}日、{YYYY-MM-DD} 等日期变量"
+            disabled={loading && !emailSettings}
+            status={bodyError ? 'error' : undefined}
+          />
+
+          {bodyError && <div className={styles.whitelistError}>{bodyError}</div>}
+        </div>
+
+        <div className={styles.broadcastPreviewWrap}>
+          <span className={styles.previewLabel}>
+            <EyeOutlined /> 发送正文实时预览（按今日日期示例渲染）
+          </span>
+          <div className={styles.broadcastBanner}>
+            <span className={styles.broadcastIcon}>
+              <MailOutlined />
+            </span>
+            <div
+              className={`${styles.broadcastContent} ${
+                !renderedPreview ? styles.broadcastEmpty : ''
+              }`}
+            >
+              {renderedPreview || '请输入邮件正文内容…'}
+            </div>
+          </div>
+        </div>
+
+        <div className={styles.smtpFooterBar}>
+          <span className={styles.mutedMeta}>
+            <SafetyCertificateOutlined />{' '}
+            发信时日期变量优先取巡检报告归档日期（缺失时回退当天），未识别的花括号将原样保留。
+          </span>
+          <div className={styles.toolbarRight}>
+            <Button
+              icon={<UndoOutlined />}
+              loading={resetting}
+              disabled={!customized || saving}
+              onClick={handleReset}
+            >
+              恢复默认内容
+            </Button>
+            <Button
+              type="primary"
+              icon={<SaveOutlined />}
+              loading={saving}
+              disabled={Boolean(bodyError) || resetting || (loading && !emailSettings)}
+              onClick={() => void handleSave()}
+            >
+              保存正文模板
+            </Button>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 function SystemRecipientsModal({
   system,
   onClose,
@@ -1104,6 +1332,12 @@ export function SystemConfigSection({
       />
 
       <GlobalCcSettingsCard
+        emailSettings={emailSettings}
+        loading={loading}
+        onRefresh={onRefresh}
+      />
+
+      <EmailBodyTemplateCard
         emailSettings={emailSettings}
         loading={loading}
         onRefresh={onRefresh}

@@ -8,7 +8,7 @@ import re
 
 from backend.config import config, now_local
 from backend.email_service import get_system_recipients_for_file, is_valid_email
-from backend.mail_settings import get_all_recipient_overrides
+from backend.mail_settings import get_all_recipient_overrides, get_effective_email_body_template
 
 RE_ISO_DATE = re.compile(r"(\d{4})-(\d{2})-(\d{2})")
 RE_COMPACT_DATE = re.compile(r"(\d{4})(\d{2})(\d{2})")
@@ -135,9 +135,34 @@ def build_email_subject(file_names: list[str], report_date: str | None = None) -
     return f"{iso_date} 巡检报告" if iso_date else Path(file_names[0]).stem
 
 
-def build_email_body(file_names: list[str], report_date: str | None = None) -> str:
+def render_email_body_template(template: str, target_date: date) -> str:
+    """安全渲染邮件正文模板：仅替换白名单日期占位符，未知花括号原样保留不抛异常。"""
+    replacements = {
+        "{YYYY-MM-DD}": target_date.strftime("%Y-%m-%d"),
+        "{YYYY}": f"{target_date.year:04d}",
+        "{MM}": f"{target_date.month:02d}",
+        "{M}": str(target_date.month),
+        "{DD}": f"{target_date.day:02d}",
+        "{D}": str(target_date.day),
+    }
+    result = template
+    for token, value in replacements.items():
+        result = result.replace(token, value)
+    return result
+
+
+def build_email_body(
+    file_names: list[str],
+    report_date: str | None = None,
+    template: str | None = None,
+) -> str:
     resolved_date = _resolve_report_date(file_names, report_date) or now_local().date()
-    return f"尊敬的领导，{resolved_date.month}月{resolved_date.day}日设备巡检结果无异常，见附件"
+    effective_template = (
+        template.strip()
+        if isinstance(template, str) and template.strip()
+        else get_effective_email_body_template()
+    )
+    return render_email_body_template(effective_template, resolved_date)
 
 
 def suggested_recipients_for_file(file_name: str) -> list[str]:
